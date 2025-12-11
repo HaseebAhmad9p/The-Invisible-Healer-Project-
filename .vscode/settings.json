@@ -1,0 +1,5 @@
+{
+  "typescript.tsdk": "frontend/node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": false,
+  "tailwindCSS.tailwindConfig": "frontend/tailwind.config.cjs"
+}
