@@ -104,3 +104,5 @@ temp/
 *.zip
 *.tar.gz
 *.rar
+
+.codex-tmp/
