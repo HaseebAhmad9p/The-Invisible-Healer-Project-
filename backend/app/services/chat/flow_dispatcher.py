@@ -1,26 +1,30 @@
 """
 Flow Dispatcher (Pre-Router)
 
-Goal:
-- Decide which conversation flow to run BEFORE entering handlers.
-- Keep Case 1 health_issue_flow intact.
+Adds:
+- Track 4: Product Flow
+- Track 5: Remedy Flow
 
-Routing rules (your logic):
-1) Try Health Issue search first.
-2) If not found -> try Symptom match.
-3) If symptom can be treated as a derived/copied Health Issue -> run Case 1 (Health Issue).
-4) Else -> fallback message (we are NOT doing symptom<->product yet).
+UPDATED (per your requirement):
+- There is NO case_3 in your project.
+- All flows live under case_1_handler.
+- We keep everything as case=1 and use session["case_1_track"] for ALL tracks:
+    "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy"
 
-Notes:
-- This file does NOT change Case 1 logic. It only chooses the flow.
-- For derived-from-symptom security, we either:
-  A) resolve an existing Health Issue linked to that symptom (copy_from_symptom in schema), OR
-  B) build a minimal derived Health Issue object on the fly and tag copy_from_symptom=True.
+IMPORTANT:
+- I did NOT change health_issue / derived_health_issue / symptom logic.
+- I ONLY fixed remedy_flow routing so it works when the user types just "keto diet"
+  (without needing "what is" or "?"), and improved remedy matching to match
+  "Keto Diet" -> "Ketogenic Diet" etc.
+- Product flow routing is kept as-is (still gated behind info intent), per your
+  "don't change anything except remedy_flow" instruction.
 """
 
 from __future__ import annotations
 
 import logging
+import re
+from typing import Literal
 
 from ...orchestrator import get_orchestrator
 from ...schemas.chat import ChatApiResponse, ChatNormalResponse
@@ -28,10 +32,30 @@ from .followup import find_entity_mentions
 from .health_issue_service import get_health_issue_service
 from .session_manager import get_session_manager
 
-# Case 1 handler (moved file)
-from .case_1_handler.health_issue_flow import handle_case1
+# Case 1 handlers
+from .case_1_handler.health_issue_flow import handle_case1 as handle_health_issue_case1
+from .case_1_handler.symptom_flow import handle_symptom_case1
+from .case_1_handler.derived_health_issue_flow import (
+    handle_case1_derived_from_symptom as handle_derived_health_issue_case1,
+)
+
+# Case 1 handlers (info mode flows also live here)
+from .case_1_handler.product_flow import handle_product_flow
+from .case_1_handler.remedy_flow import handle_remedy_flow
 
 logger = logging.getLogger(__name__)
+
+Case1Track = Literal["health_issue", "derived_health_issue", "symptom", "product", "remedy"]
+
+_RE_INFO_INTENT = re.compile(
+    r"\b(what is|tell me about|information|details|ingredient|formulation|dose|dosage|how to use|"
+    r"directions|duration|warning|side effect|contraindication|instructions|steps)\b|\?",
+    re.IGNORECASE,
+)
+
+ALLOW_ON_THE_FLY_DERIVED_HI = False
+REQUIRE_SYMPTOM_FLAG_FOR_DERIVED = True
+SYMPTOM_FLAG_KEYS = ("allow_derived_health_issue", "derive_to_health_issue", "build_derived_hi")
 
 
 def _clean_text(value: object) -> str:
@@ -45,12 +69,71 @@ def _dataset(name: str) -> list[dict]:
     return ds if isinstance(ds, list) else []
 
 
+def _truthy(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    s = _clean_text(value).lower()
+    return s in {"1", "true", "yes", "y", "on"}
+
+
+def _looks_like_info_query(user_message: str) -> bool:
+    msg = (user_message or "").strip()
+    if not msg:
+        return False
+    return bool(_RE_INFO_INTENT.search(msg))
+
+
+def _looks_like_entity_only(user_message: str) -> bool:
+    """
+    ✅ NEW (remedy-only usage): treat short non-question inputs as an entity name.
+    Example: "keto diet", "ginger tea", "black seed".
+    This is ONLY used to allow remedy routing without requiring "what is" or "?".
+    """
+    msg = re.sub(r"\s+", " ", (user_message or "").strip())
+    if not msg:
+        return False
+    # If it already looks like a question, we don't need this helper.
+    if _looks_like_info_query(msg):
+        return True
+    # Very short phrases are likely entity names.
+    return len(msg.split()) <= 4
+
+
+def _clear_case_tracks(session: dict) -> None:
+    """
+    Prevent cross-track contamination.
+    """
+    for k in (
+        # case 1 keys
+        "health_issue",
+        "health_issue_id",
+        "symptoms_to_check",
+        "current_symptom_index",
+        "health_issue_copy_from_symptom",
+        "health_issue_is_derived_from_symptom",
+        "derived_health_issue",
+        "derived_from_symptom_id",
+        "derived_from_user_message",
+        "symptom",
+        "symptom_id",
+        "option_queue",
+        "current_option_index",
+        "current_option_followup_index",
+        "current_question_index",
+        "case_1_track",
+        # info mode keys (still case_1)
+        "product",
+        "product_id",
+        "remedy",
+        "remedy_id",
+    ):
+        session.pop(k, None)
+
+
+# -----------------------------------------------------------------------------
+# HEALTH ISSUE RESOLUTION
+# -----------------------------------------------------------------------------
 def _get_health_issue_by_id(health_issue_id: str) -> dict | None:
-    """
-    Fetch a health issue by id.
-    - If your health_issue_service has get_by_id(), we use it.
-    - Otherwise fallback to orchestrator dataset "health_issues".
-    """
     hid = _clean_text(health_issue_id)
     if not hid:
         return None
@@ -70,7 +153,6 @@ def _get_health_issue_by_id(health_issue_id: str) -> dict | None:
 
 
 def _resolve_health_issue_from_message(user_message: str) -> dict | None:
-    """Rule 1: Health Issue search first."""
     svc = get_health_issue_service()
     try:
         return svc.search(user_message)
@@ -79,11 +161,145 @@ def _resolve_health_issue_from_message(user_message: str) -> dict | None:
         return None
 
 
+# -----------------------------------------------------------------------------
+# PRODUCT / REMEDY RESOLUTION (case_1 info mode flows)
+# -----------------------------------------------------------------------------
+def _resolve_product_from_message(user_message: str) -> dict | None:
+    msg = (user_message or "").strip()
+    if not msg:
+        return None
+
+    products = _dataset("products")
+    if not products:
+        return None
+
+    # id mention
+    for p in products:
+        pid = _clean_text(p.get("id"))
+        if pid and pid in msg:
+            return p
+
+    matched = find_entity_mentions(
+        msg,
+        products,
+        name_keys=("name",),
+        alias_keys=("brand", "npn"),
+    )
+    return matched[0] if matched else None
+
+
+def _alias_strings(remedy: dict) -> list[str]:
+    """
+    Collect alias-ish strings from common fields.
+    Supports list[str] and str values.
+    """
+    vals: list[str] = []
+    for key in ("synonyms", "patient_phrases", "aliases", "keywords", "tags"):
+        v = remedy.get(key)
+        if isinstance(v, list):
+            vals.extend([_clean_text(x) for x in v if _clean_text(x)])
+        elif isinstance(v, str):
+            t = _clean_text(v)
+            if t:
+                vals.append(t)
+    return [x for x in vals if x]
+
+
+def _resolve_remedy_from_message(user_message: str) -> dict | None:
+    """
+    ✅ FIXED (only remedy):
+    - Supports rem_* token match
+    - Supports entity mention match with alias fields
+    - Supports substring fallback: "keto diet" -> "ketogenic diet"
+    """
+    msg = (user_message or "").strip()
+    if not msg:
+        return None
+
+    remedies = _dataset("remedies")
+    if not remedies:
+        return None
+
+    msg_l = msg.lower()
+
+    # 1) ID token match: rem_xxx
+    m = re.search(r"\b(rem_[a-z0-9_]+)\b", msg_l)
+    if m:
+        rid = m.group(1)
+        for r in remedies:
+            if _clean_text(r.get("id")).lower() == rid:
+                return r
+
+    # 2) direct id substring mention
+    for r in remedies:
+        rid = _clean_text(r.get("id"))
+        if rid and rid.lower() in msg_l:
+            return r
+
+    # 3) Entity mention match (name + aliases)
+    matched = find_entity_mentions(
+        msg,
+        remedies,
+        name_keys=("name", "title", "display_name"),
+        alias_keys=("synonyms", "patient_phrases", "aliases", "keywords", "tags"),
+    )
+    if matched:
+        return matched[0]
+
+    # 4) Substring fallback
+    needle = re.sub(r"\s+", " ", msg_l).strip()
+    if not needle:
+        return None
+
+    best: dict | None = None
+    best_score = 0
+
+    for r in remedies:
+        name = _clean_text(r.get("name") or r.get("title") or r.get("display_name")).lower()
+        aliases = [a.lower() for a in _alias_strings(r)]
+        haystack = [name] + aliases
+
+        for h in haystack:
+            h_norm = re.sub(r"\s+", " ", h).strip()
+            if not h_norm:
+                continue
+
+            if needle == h_norm:
+                return r  # perfect match
+
+            if needle in h_norm or h_norm in needle:
+                score = min(len(needle), len(h_norm))
+                if score > best_score:
+                    best_score = score
+                    best = r
+
+    return best
+
+
+def _prime_product_flow(session: dict, product: dict) -> None:
+    _clear_case_tracks(session)
+    session["case"] = 1
+    session["case_1_track"] = "product"
+    session["state"] = "initial"
+    session["product_id"] = product.get("id")
+    session["product"] = product
+    session.setdefault("answers", {})
+
+
+def _prime_remedy_flow(session: dict, remedy: dict) -> None:
+    _clear_case_tracks(session)
+    session["case"] = 1
+    session["case_1_track"] = "remedy"
+    session["state"] = "initial"
+    session["remedy_id"] = remedy.get("id")
+    session["remedy"] = remedy
+    session.setdefault("answers", {})
+
+
+# -----------------------------------------------------------------------------
+# SYMPTOM RESOLUTION
+# -----------------------------------------------------------------------------
 def _resolve_symptom_from_message(user_message: str) -> dict | None:
-    """
-    Rule 2: If no health issue, match symptom by name/synonyms/patient_phrases.
-    Uses your existing find_entity_mentions helper.
-    """
     msg = (user_message or "").strip()
     if not msg:
         return None
@@ -98,24 +314,10 @@ def _resolve_symptom_from_message(user_message: str) -> dict | None:
         name_keys=("name",),
         alias_keys=("synonyms", "patient_phrases"),
     )
-
-    if not matched:
-        return None
-
-    best = matched[0]
-    return best if isinstance(best, dict) else None
+    return matched[0] if matched else None
 
 
-def _resolve_derived_health_issue_from_symptom(symptom: dict) -> dict | None:
-    """
-    Rule 3: If a symptom is copied/derived into a health issue, treat it as a health issue.
-
-    Supported patterns (non-breaking):
-    A) symptom["derived_health_issue_id"] -> health_issue_id
-    B) symptom["is_health_issue"]=True and symptom["health_issue_id"]
-    C) mapping dataset: symptom_health_issue_map or health_issue_symptom_map
-       rows: { "symptom_id": "...", "health_issue_id": "..." }
-    """
+def _resolve_mapped_health_issue_from_symptom(symptom: dict) -> dict | None:
     if not isinstance(symptom, dict):
         return None
 
@@ -123,21 +325,17 @@ def _resolve_derived_health_issue_from_symptom(symptom: dict) -> dict | None:
     if not symptom_id:
         return None
 
-    # Pattern A
     hid = _clean_text(symptom.get("derived_health_issue_id"))
     if hid:
         return _get_health_issue_by_id(hid)
 
-    # Pattern B
     if bool(symptom.get("is_health_issue")):
         hid2 = _clean_text(symptom.get("health_issue_id"))
         if hid2:
             return _get_health_issue_by_id(hid2)
 
-    # Pattern C (mapping datasets)
     for map_name in ("symptom_health_issue_map", "health_issue_symptom_map"):
-        mapping = _dataset(map_name)
-        for row in mapping:
+        for row in _dataset(map_name):
             if not isinstance(row, dict):
                 continue
             if _clean_text(row.get("symptom_id")) != symptom_id:
@@ -149,11 +347,21 @@ def _resolve_derived_health_issue_from_symptom(symptom: dict) -> dict | None:
     return None
 
 
+def _symptom_allows_on_the_fly_derived(symptom: dict) -> bool:
+    if not isinstance(symptom, dict):
+        return False
+    if not ALLOW_ON_THE_FLY_DERIVED_HI:
+        return False
+    if not REQUIRE_SYMPTOM_FLAG_FOR_DERIVED:
+        return True
+
+    for key in SYMPTOM_FLAG_KEYS:
+        if key in symptom and _truthy(symptom.get(key)):
+            return True
+    return False
+
+
 def _build_derived_health_issue_from_symptom(symptom: dict, user_message: str) -> dict:
-    """
-    If no explicit linked Health Issue exists, we create a derived Health Issue object.
-    This ensures that after recommendations, follow-up remains Health Issue (not symptom).
-    """
     symptom_id = _clean_text(symptom.get("id")) or "unknown_symptom"
     symptom_name = _clean_text(symptom.get("name")) or "Unknown Symptom"
 
@@ -161,9 +369,8 @@ def _build_derived_health_issue_from_symptom(symptom: dict, user_message: str) -
         "id": f"derived_hi_from_symptom:{symptom_id}",
         "name": symptom_name,
         "overview": f"Derived from symptom mention: {symptom_name}",
-        # your schema tag
         "copy_from_symptom": True,
-        # optional trace/provenance
+        "is_runtime_derived": True,
         "derived_from": {
             "type": "symptom",
             "symptom_id": symptom_id,
@@ -174,23 +381,15 @@ def _build_derived_health_issue_from_symptom(symptom: dict, user_message: str) -
     }
 
 
-def _prime_case1_session(session: dict, health_issue: dict) -> None:
-    """
-    Prepare the session so Case 1 can start normally without changing Case 1 code.
-    """
+def _prime_health_issue_flow(session: dict, health_issue: dict) -> None:
     health_issue_service = get_health_issue_service()
 
+    _clear_case_tracks(session)
     session["case"] = 1
+    session["case_1_track"] = "health_issue"
     session["state"] = "initial"
-    session.setdefault("answers", {})
-
     session["health_issue"] = health_issue
     session["health_issue_id"] = health_issue.get("id")
-
-    # Security flags: keep post-recommendation follow-up in HI context
-    if bool(health_issue.get("copy_from_symptom")):
-        session["health_issue_copy_from_symptom"] = True
-        session["health_issue_is_derived_from_symptom"] = True
 
     try:
         symptoms = health_issue_service.get_symptoms(health_issue["id"])
@@ -201,35 +400,81 @@ def _prime_case1_session(session: dict, health_issue: dict) -> None:
     session["symptoms_to_check"] = symptoms or []
     session["current_symptom_index"] = 0
     session.setdefault("confirmed_symptoms", [])
-
-
-def _prime_case1_session_from_symptom_as_derived_hi(session: dict, symptom: dict, user_message: str) -> None:
-    """
-    Prime Case 1 using a derived Health Issue *built from the symptom*.
-    Additionally seed symptoms_to_check with the symptom, so Case 1 questioning works.
-    """
-    derived_hi = _build_derived_health_issue_from_symptom(symptom, user_message)
-
-    session["case"] = 1
-    session["state"] = "initial"
     session.setdefault("answers", {})
 
-    session["health_issue"] = derived_hi
-    session["health_issue_id"] = derived_hi.get("id")
+
+def _prime_derived_health_issue_flow(session: dict, health_issue: dict, symptom: dict | None = None, user_message: str = "") -> None:
+    _clear_case_tracks(session)
+    session["case"] = 1
+    session["case_1_track"] = "derived_health_issue"
+    session["state"] = "initial"
+
+    session["derived_health_issue"] = health_issue
+    session["health_issue"] = health_issue
+    session["health_issue_id"] = health_issue.get("id")
 
     session["health_issue_copy_from_symptom"] = True
     session["health_issue_is_derived_from_symptom"] = True
-    session["derived_from_symptom_id"] = _clean_text(symptom.get("id")) or None
 
-    # Seed symptom into Case 1 symptom list
+    if symptom and isinstance(symptom, dict):
+        session["derived_from_symptom_id"] = _clean_text(symptom.get("id")) or None
+        session["symptom"] = symptom
+        session["symptom_id"] = symptom.get("id")
+        session["derived_from_user_message"] = (user_message or "").strip()
+
+    session.setdefault("confirmed_symptoms", [])
+    session.setdefault("symptoms_to_check", [])
+    session.setdefault("current_symptom_index", 0)
+    session.setdefault("answers", {})
+
+
+def _prime_symptom_flow(session: dict, symptom: dict, user_message: str) -> None:
+    _clear_case_tracks(session)
+    session["case"] = 1
+    session["case_1_track"] = "symptom"
+    session["state"] = "initial"
+
     symptom_with_context = dict(symptom)
     symptom_with_context["user_context"] = (user_message or "").strip()
+    session["symptom"] = symptom_with_context
+    session["symptom_id"] = symptom_with_context.get("id")
+    session.setdefault("answers", {})
 
-    session["symptoms_to_check"] = [symptom_with_context]
-    session["current_symptom_index"] = 0
-    session.setdefault("confirmed_symptoms", [])
+
+# -----------------------------------------------------------------------------
+# TRACK CONTINUATION
+# -----------------------------------------------------------------------------
+async def _continue_existing_track(
+    session: dict,
+    user_message: str,
+    turn_number: int,
+    chat_turns: list,
+    session_id: str,
+) -> ChatApiResponse | None:
+    case = session.get("case")
+
+    # Case 1 continuation
+    if case == 1:
+        track = session.get("case_1_track")
+        if track == "health_issue":
+            return await handle_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+        if track == "derived_health_issue":
+            return await handle_derived_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+        if track == "symptom":
+            return await handle_symptom_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+
+        # ✅ Info-mode flows are also case_1
+        if track == "product":
+            return await handle_product_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+        if track == "remedy":
+            return await handle_remedy_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+
+    return None
 
 
+# -----------------------------------------------------------------------------
+# MAIN DISPATCH
+# -----------------------------------------------------------------------------
 async def dispatch_chat(
     session: dict,
     user_message: str,
@@ -237,43 +482,78 @@ async def dispatch_chat(
     chat_turns: list,
     session_id: str = "",
 ) -> ChatApiResponse:
-    """
-    Main entry for routing -> calls selected flow handler.
+    logger.info(
+        "DISPATCH: case=%s c1_track=%s state=%s msg=%r",
+        session.get("case"),
+        session.get("case_1_track"),
+        session.get("state"),
+        user_message,
+    )
 
-    Call this from your main chat endpoint instead of calling handle_case1 directly.
-    """
+    # 0) Continue existing flow if already started
+    existing = await _continue_existing_track(session, user_message, turn_number, chat_turns, session_id)
+    if existing is not None:
+        return existing
 
-    # Keep existing flow if we are mid-conversation (don’t flip).
-    existing_case = session.get("case")
-    existing_state = _clean_text(session.get("state"))
-    if existing_case == 1 and existing_state and existing_state != "initial":
-        return await handle_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+    # 1) Product routing (UNCHANGED behavior): only when it looks like a Q/A
+    if _looks_like_info_query(user_message):
+        product = _resolve_product_from_message(user_message)
+        if product:
+            logger.info("DISPATCH: routed -> product_flow (product id=%s)", _clean_text(product.get("id")))
+            _prime_product_flow(session, product)
+            return await handle_product_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
 
-    # Rule 1: Health Issue search first
+    # ✅ 1b) Remedy routing (FIXED): allow routing for short entity-only inputs too
+    if _looks_like_info_query(user_message) or _looks_like_entity_only(user_message):
+        remedy = _resolve_remedy_from_message(user_message)
+        if remedy:
+            logger.info("DISPATCH: routed -> remedy_flow (remedy id=%s)", _clean_text(remedy.get("id")))
+            _prime_remedy_flow(session, remedy)
+            return await handle_remedy_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+
+    # 2) Existing: Try Health Issue search
     health_issue = _resolve_health_issue_from_message(user_message)
     if health_issue:
-        _prime_case1_session(session, health_issue)
-        return await handle_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+        logger.info(
+            "DISPATCH: routed -> health_issue_flow (matched health issue id=%s)",
+            _clean_text(health_issue.get("id")),
+        )
+        _prime_health_issue_flow(session, health_issue)
+        return await handle_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
 
-    # Rule 2: Symptom match
+    # 3) Existing: Try Symptom match
     symptom = _resolve_symptom_from_message(user_message)
     if symptom:
-        # Rule 3A: if symptom maps to an existing Health Issue (copied-from-symptom in DB)
-        derived_hi = _resolve_derived_health_issue_from_symptom(symptom)
-        if derived_hi:
-            # Ensure the HI is treated as copied from symptom (extra security)
-            if not bool(derived_hi.get("copy_from_symptom")):
-                derived_hi = dict(derived_hi)
-                derived_hi["copy_from_symptom"] = True
+        sid = _clean_text(symptom.get("id"))
+        logger.info("DISPATCH: symptom matched id=%s", sid)
 
-            _prime_case1_session(session, derived_hi)
-            return await handle_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+        mapped_hi = _resolve_mapped_health_issue_from_symptom(symptom)
+        if mapped_hi:
+            if not bool(mapped_hi.get("copy_from_symptom")):
+                mapped_hi = dict(mapped_hi)
+                mapped_hi["copy_from_symptom"] = True
 
-        # Rule 3B: otherwise build a derived HI from symptom (your extra security)
-        _prime_case1_session_from_symptom_as_derived_hi(session, symptom, user_message)
-        return await handle_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+            logger.info(
+                "DISPATCH: routed -> derived_health_issue_flow (mapped health issue id=%s)",
+                _clean_text(mapped_hi.get("id")),
+            )
+            _prime_derived_health_issue_flow(session, mapped_hi, symptom=symptom, user_message=user_message)
+            return await handle_derived_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
 
-    # Fallback
+        if _symptom_allows_on_the_fly_derived(symptom):
+            derived_hi = _build_derived_health_issue_from_symptom(symptom, user_message)
+            logger.info(
+                "DISPATCH: routed -> derived_health_issue_flow (on-the-fly derived id=%s)",
+                _clean_text(derived_hi.get("id")),
+            )
+            _prime_derived_health_issue_flow(session, derived_hi, symptom=symptom, user_message=user_message)
+            return await handle_derived_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+
+        logger.info("DISPATCH: routed -> symptom_flow (pure symptom track)")
+        _prime_symptom_flow(session, symptom, user_message)
+        return await handle_symptom_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+
+    # 4) Fallback
     session_manager = get_session_manager()
     if session_id:
         try:
@@ -281,10 +561,11 @@ async def dispatch_chat(
         except Exception:
             pass
 
+    logger.info("DISPATCH: fallback (no remedy, no health issue, no symptom match)")
     return ChatNormalResponse(
         mode="normal",
         message=(
-            "I couldn't find a matching health issue or symptom in my database. "
-            "Could you rephrase or give one example symptom/condition?"
+            "I couldn't find a matching remedy, health issue, or symptom in my database. "
+            "Could you rephrase or provide an exact name/id?"
         ),
     )

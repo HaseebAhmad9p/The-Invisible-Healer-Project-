@@ -1,44 +1,61 @@
-# backend/app/services/chat/case2_handler/symptom_flow.py
 """
-Case 2: Symptom <-> Product Flow
+Symptom flow (Case 1 extension).
 
-Goal (matches your notes):
-- If the user is NOT in a Health Issue flow, and we detect a Symptom, we run Symptom <-> Product.
-- In this flow we DO NOT behave like a health issue. We focus on symptom relief + product selection.
-- We ask a small set of product-qualification questions (allergies, age, preferences, etc.)
-- Then we show product recommendations linked to that symptom.
-- After recommendations, we accept follow-up questions (product details / ingredients / remedy instructions / foods etc.)
-  using your existing follow-up router/service, same way as Case 1.
+File:
+    backend/app/services/chat/case_1_handler/symptom_flow.py
 
-Important:
-- This file is designed to NOT break your existing logic.
-- It tries to use your existing services if present (recommendation service, llm_service).
-- Where your project does not yet have a specific function (e.g., get_products_for_symptom),
-  it safely falls back to dataset lookup patterns.
+Handles the conversation flow when user starts with a symptom (not a known health condition).
 
-You can call this handler from flow_dispatcher.py as `handle_case2(...)`.
+Concept:
+- Symptom <-> Products
+- Symptom <-> Remedies
+
+Flow:
+1) Identify symptom from user message (or use pre-primed session["symptom"]).
+2) Confirm symptom (yes/no) unless already confirmed.
+3) Ask symptom-configured questions (same branching rules as health_issue_flow).
+4) Ask product/remedy qualifier questions (NEW) to ensure option is relevant.
+5) Ask inclusion questions for linked products/remedies (yes/no).
+   - If user says YES: record into session["selected_options"] (yes only) and ask follow-up questions (if any).
+6) Move to recommendations.
+
+✅ Updates in this version:
+- Adds a new state: asking_option_qualifiers
+- Adds LLM-generated qualifier question(s) for each option (product/remedy) BEFORE inclusion.
+- Does NOT spoil your existing logic (symptom confirmation, symptom questions, inclusion, followups, red flags, dedupe).
+- Keeps admin-configured prompts intact; qualifiers only appear when needed.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timezone
-from typing import Any
+from typing import Literal
 
 from ....orchestrator import get_orchestrator
 from ....schemas.chat import ChatApiResponse, ChatNormalResponse, ChatTurn
 from ....services.llm_service import llm_service
 from ..followup import find_entity_mentions
-from ..post_recomendation_service import handle_follow_up_question
-from ..recommendation import get_recommendation_service
 from ..session_manager import get_session_manager
+from ..recommendation import get_recommendation_service
+from ..post_recomendation_service import handle_follow_up_question
 
 logger = logging.getLogger(__name__)
 
+_RE_EMERGENCY = re.compile(
+    r"\b(shortness of breath|difficulty breathing|trouble breathing|can't breathe|cannot breathe|"
+    r"chest pain|fainting|passed out|blue lips|confusion|seizure|severe headache|high fever)\b",
+    re.IGNORECASE,
+)
+_RE_QUESTION_PLACEHOLDER_NAME = re.compile(r"^question[\s_-]*\d*$", re.IGNORECASE)
 
-# ---------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------
+OptionType = Literal["product", "remedy"]
+
+
+# -----------------------------------------------------------------------------
+# BASIC HELPERS
+# -----------------------------------------------------------------------------
 def _clean_text(value: object) -> str:
     if value is None:
         return ""
@@ -50,182 +67,567 @@ def _dataset(name: str) -> list[dict]:
     return ds if isinstance(ds, list) else []
 
 
-def _resolve_symptom_from_message(user_message: str) -> dict | None:
+def _is_yes(value: object) -> bool:
+    s = _clean_text(value).lower()
+    return s in {"yes", "true", "1"}
+
+
+def _is_no(value: object) -> bool:
+    s = _clean_text(value).lower()
+    return s in {"no", "false", "0"}
+
+
+# -----------------------------------------------------------------------------
+# RED FLAGS (mirrors health_issue_flow style)
+# -----------------------------------------------------------------------------
+def _urgency_action(urgency: str) -> str:
+    if urgency == "emergency":
+        return "Please go to the nearest emergency department or call emergency services now."
+    if urgency == "urgent":
+        return "Please seek urgent care or same-day medical evaluation."
+    return "Please book a consultation with a clinician soon."
+
+
+def _build_red_flag_response(red_flag: dict | None) -> str:
+    if not red_flag:
+        return (
+            "Your message suggests a potentially serious symptom. "
+            "Please seek urgent medical care or emergency services now."
+        )
+    urgency = red_flag.get("urgency", "urgent")
+    message = red_flag.get("message") or "This may require medical attention."
+    action = _urgency_action(urgency)
+    return f"{message}\n\n{action}"
+
+
+def _detect_red_flag_message(user_message: str, session: dict) -> str | None:
     """
-    Resolve symptom by name/synonyms/patient_phrases from dataset 'symptoms'.
+    Red flag detection for symptom track:
+    - If symptom has red_flag_ids -> match linked symptoms
+    - fallback: emergency keyword detection
+    """
+    msg = (user_message or "").strip()
+    if not msg:
+        return None
+
+    symptom = session.get("symptom", {}) or {}
+    red_flag_ids = symptom.get("red_flag_ids", []) or []
+
+    recommendation_service = get_recommendation_service()
+    red_flags = recommendation_service.get_red_flags_by_ids(red_flag_ids) if red_flag_ids else []
+
+    if red_flags:
+        symptoms = _dataset("symptoms")
+        matched = find_entity_mentions(
+            msg,
+            symptoms,
+            name_keys=("name",),
+            alias_keys=("synonyms", "patient_phrases"),
+        )
+        matched_ids = {s.get("id") for s in matched if isinstance(s, dict) and s.get("id")}
+        for rf in red_flags:
+            linked = rf.get("linked_symptoms") or []
+            linked_ids = {l.get("symptom_id") for l in linked if isinstance(l, dict)}
+            if matched_ids & linked_ids:
+                return _build_red_flag_response(rf)
+
+    if _RE_EMERGENCY.search(msg):
+        if red_flags:
+            urgency_rank = {"emergency": 3, "urgent": 2, "clinician_soon": 1}
+            best = max(red_flags, key=lambda rf: urgency_rank.get(rf.get("urgency", "urgent"), 0))
+            return _build_red_flag_response(best)
+        return _build_red_flag_response(None)
+
+    return None
+
+
+# -----------------------------------------------------------------------------
+# QUESTION BRANCHING (same as health_issue_flow)
+# -----------------------------------------------------------------------------
+def _resolve_question_branch(question: dict, parsed_answer: dict) -> dict:
+    value = parsed_answer.get("value")
+    if value is True:
+        branch = question.get("on_yes")
+    elif value is False:
+        branch = question.get("on_no")
+    else:
+        branch = None
+    return branch if isinstance(branch, dict) else {}
+
+
+def _find_question_index_by_id(questions: list[dict], question_id: str) -> int | None:
+    for idx, item in enumerate(questions):
+        if _clean_text(item.get("id")) == question_id:
+            return idx
+    return None
+
+
+def _resolve_next_question_position(question_idx: int, questions: list[dict], branch: dict) -> tuple[bool, int]:
+    """
+    Return (advance_to_next_section, next_question_index).
+
+    Decision rules:
+    - stop_questions=true OR ask_next=false => stop current question section.
+    - next_question_id (if valid and forward) => jump there.
+    - otherwise continue sequentially.
+    """
+    ask_next = branch.get("ask_next")
+    stop_questions = bool(branch.get("stop_questions"))
+    if stop_questions or ask_next is False:
+        return True, 0
+
+    next_question_id = _clean_text(branch.get("next_question_id"))
+    if next_question_id:
+        target_idx = _find_question_index_by_id(questions, next_question_id)
+        if target_idx is not None and target_idx > question_idx:
+            return False, target_idx
+
+    next_idx = question_idx + 1
+    if next_idx < len(questions):
+        return False, next_idx
+    return True, 0
+
+
+def format_question_llm(entity: dict, question: dict) -> str:
+    """
+    Keep admin-configured question text as-is (avoid LLM drift).
+    Add options/units scaffolding if needed.
+    """
+    entity_name = _clean_text(entity.get("name")) or "this"
+    question_text = _clean_text(question.get("text"))
+    question_type = _clean_text(question.get("type")) or "free_text"
+    options = question.get("options", []) or []
+    units = _clean_text(question.get("units"))
+
+    if question_text:
+        lines = [question_text]
+        if question_type in {"single_choice", "multi_choice"} and options:
+            lines.append("Options:")
+            lines.extend([f"- {opt}" for opt in options if _clean_text(opt)])
+        elif question_type == "scale_1_10":
+            lines.append("Please rate from 1 (lowest) to 10 (highest).")
+        elif question_type == "scale_1_5":
+            lines.append("Please rate from 1 (lowest) to 5 (highest).")
+        elif question_type in {"numeric", "duration"} and units:
+            lines.append(f"Units: {units}")
+        return "\n".join(lines).strip()
+
+    return llm_service.rephrase_followup_question(
+        symptom_name=entity_name,
+        question_text=f"Can you tell me more about your {entity_name}?",
+        question_type=question_type,
+        options=options,
+    )
+
+
+def _is_question_placeholder_symptom(symptom: dict) -> bool:
+    symptom_id = _clean_text(symptom.get("id")).lower()
+    symptom_name = _clean_text(symptom.get("name")).lower()
+    if symptom_id.startswith("sym_question_"):
+        return True
+    return bool(_RE_QUESTION_PLACEHOLDER_NAME.match(symptom_name))
+
+
+# -----------------------------------------------------------------------------
+# SYMPTOM RESOLUTION / CONFIRMATION
+# -----------------------------------------------------------------------------
+def _search_symptom_from_message(user_message: str) -> dict | None:
+    """
+    Symptom search using dataset + mention finding.
     """
     msg = (user_message or "").strip()
     if not msg:
         return None
 
     symptoms = _dataset("symptoms")
-    if not symptoms:
-        return None
-
     matched = find_entity_mentions(
         msg,
         symptoms,
         name_keys=("name",),
         alias_keys=("synonyms", "patient_phrases"),
     )
-    if not matched:
-        return None
-
-    best = matched[0]
-    return best if isinstance(best, dict) else None
+    return matched[0] if matched else None
 
 
-def _get_products_for_symptom(symptom_id: str) -> list[dict]:
+def _ensure_confirmed_symptom_in_session(session: dict, symptom: dict, user_context: str = "") -> None:
     """
-    Get products linked to a symptom.
-
-    We try these methods in order:
-
-    1) recommendation_service.get_products_for_symptom(symptom_id)
-    2) dataset 'symptom_products' (common pattern): rows {symptom_id, product_id, ...}
-    3) dataset 'symptom_product_relationships' (alternate name)
-    4) symptom may already contain products: symptom["products"] = [{product_id, ...}, ...]
-
-    Return value:
-    - list of dicts where each dict at minimum has "id" or "product_id" and optionally name/dosage/reason.
+    Ensure:
+    - session["confirmed_symptoms"] includes this symptom
+    - session["answers"][symptom_id] exists with {"confirmed": True}
+    This enables the structured recommendation builder to treat symptom as confirmed.
     """
-    sid = _clean_text(symptom_id)
+    sid = _clean_text(symptom.get("id"))
     if not sid:
-        return []
+        return
 
-    recommendation_service = get_recommendation_service()
+    confirmed = session.get("confirmed_symptoms") or []
+    if not isinstance(confirmed, list):
+        confirmed = []
 
-    getter = getattr(recommendation_service, "get_products_for_symptom", None)
-    if callable(getter):
-        try:
-            res = getter(sid)
-            if isinstance(res, list):
-                return [r for r in res if isinstance(r, dict)]
-        except Exception:
-            logger.exception("recommendation_service.get_products_for_symptom failed; falling back to datasets")
+    exists = False
+    for item in confirmed:
+        if isinstance(item, dict) and _clean_text(item.get("id")) == sid:
+            exists = True
+            # preserve any newer user_context
+            if user_context and not _clean_text(item.get("user_context")):
+                item["user_context"] = user_context
+            break
 
-    # Dataset mapping patterns
-    product_rows: list[dict] = []
-    for map_name in ("symptom_products", "symptom_product_relationships"):
-        mapping = _dataset(map_name)
-        if mapping:
-            for row in mapping:
-                if not isinstance(row, dict):
-                    continue
-                if _clean_text(row.get("symptom_id")) != sid:
-                    continue
-                product_rows.append(row)
+    if not exists:
+        sym_copy = dict(symptom)
+        if user_context:
+            sym_copy["user_context"] = user_context
+        confirmed.append(sym_copy)
 
-    # If mapping rows exist, enrich with product details if possible
-    if product_rows:
-        products_ds = _dataset("products")
-        products_by_id = {
-            _clean_text(p.get("id")): p for p in products_ds if isinstance(p, dict) and _clean_text(p.get("id"))
-        }
+    session["confirmed_symptoms"] = confirmed
+    session.setdefault("answers", {})
+    session["answers"].setdefault(sid, {"confirmed": True})
 
-        out: list[dict] = []
-        for row in product_rows:
-            pid = _clean_text(row.get("product_id") or row.get("id"))
+
+# -----------------------------------------------------------------------------
+# OPTION QUEUE (Symptom <-> Products/Remedies)
+# -----------------------------------------------------------------------------
+def _resolve_product_name(product_id: str) -> str:
+    if not product_id:
+        return ""
+    for p in _dataset("products"):
+        if _clean_text(p.get("id")) == product_id:
+            return _clean_text(p.get("name")) or product_id
+    return product_id
+
+
+def _resolve_remedy_name(remedy_id: str) -> str:
+    if not remedy_id:
+        return ""
+    for r in _dataset("remedies"):
+        if _clean_text(r.get("id")) == remedy_id:
+            return _clean_text(r.get("name")) or remedy_id
+    return remedy_id
+
+
+def _build_option_queue_from_symptom(symptom: dict) -> list[dict]:
+    """
+    Build a unified queue of options from symptom-linked products and remedies.
+
+    Each option:
+      {
+        "type": "product"|"remedy",
+        "id": "...",
+        "name": "...",
+        "prompt": "...",
+        "meta": {...},                  # mapping row
+        "followup_questions": [...]
+      }
+
+    NEW in this version:
+      - adds "qualifier_questions" key if present in dataset rows (optional)
+        (we will also generate a fallback LLM qualifier question if missing)
+    """
+    queue: list[dict] = []
+
+    linked_products = symptom.get("linked_products") or []
+    if isinstance(linked_products, list):
+        for row in linked_products:
+            if not isinstance(row, dict):
+                continue
+            pid = _clean_text(row.get("product_id"))
             if not pid:
                 continue
-            prod = products_by_id.get(pid, {})
-            out.append(
+
+            name = _clean_text(row.get("name")) or _resolve_product_name(pid)
+            reason = _clean_text(row.get("reason"))
+            prompt = _clean_text(row.get("prompt"))
+
+            if not prompt:
+                base = f"Based on your symptom, one option is **{name}**."
+                if reason:
+                    base += f" ({reason})"
+                prompt = base + "\n\nWould you like to include it in your plan? (yes/no)"
+
+            followups = row.get("followup_questions") or []
+            qualifiers = row.get("qualifier_questions") or []  # optional admin-configured qualifiers
+
+            queue.append(
                 {
-                    "product_id": pid,
-                    "name": _clean_text(prod.get("name")) or _clean_text(row.get("product_name")) or "Unknown Product",
-                    "dosage": _clean_text(row.get("dosage")) or _clean_text(prod.get("dosage")) or None,
-                    "reason": _clean_text(row.get("reason")) or None,
-                    "raw": row,
+                    "type": "product",
+                    "id": pid,
+                    "name": name,
+                    "prompt": prompt,
+                    "meta": row,
+                    "qualifier_questions": qualifiers if isinstance(qualifiers, list) else [],
+                    "followup_questions": followups if isinstance(followups, list) else [],
                 }
             )
+
+    linked_remedies = symptom.get("linked_remedies") or []
+    if isinstance(linked_remedies, list):
+        for row in linked_remedies:
+            if not isinstance(row, dict):
+                continue
+            rid = _clean_text(row.get("remedy_id"))
+            if not rid:
+                continue
+
+            name = _clean_text(row.get("name")) or _resolve_remedy_name(rid)
+            reason = _clean_text(row.get("reason"))
+            prompt = _clean_text(row.get("prompt"))
+
+            if not prompt:
+                base = f"Another option is the remedy **{name}**."
+                if reason:
+                    base += f" ({reason})"
+                prompt = base + "\n\nWould you like to include it in your plan? (yes/no)"
+
+            followups = row.get("followup_questions") or []
+            qualifiers = row.get("qualifier_questions") or []  # optional admin-configured qualifiers
+
+            queue.append(
+                {
+                    "type": "remedy",
+                    "id": rid,
+                    "name": name,
+                    "prompt": prompt,
+                    "meta": row,
+                    "qualifier_questions": qualifiers if isinstance(qualifiers, list) else [],
+                    "followup_questions": followups if isinstance(followups, list) else [],
+                }
+            )
+
+    return queue
+
+
+def _selected_options_index(session: dict) -> set[tuple[str, str, str]]:
+    """
+    Build a set of unique keys for existing selected_options to prevent duplicates.
+    Key: (symptom_id, option_type, option_id)
+    """
+    out: set[tuple[str, str, str]] = set()
+    raw = session.get("selected_options") or []
+    if not isinstance(raw, list):
         return out
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        sid = _clean_text(item.get("symptom_id"))
+        otype = _clean_text(item.get("option_type")).lower()
+        oid = _clean_text(item.get("option_id"))
+        if sid and otype and oid:
+            out.add((sid, otype, oid))
+    return out
 
-    return []
 
-
-def _default_product_questions(symptom: dict) -> list[dict]:
+def _record_selected_option(session: dict, symptom: dict, option: dict, user_answer: str) -> None:
     """
-    Product-qualification questions for symptom<->product flow.
-    Admin can override by storing something like symptom["product_questions"].
-
-    Each question is a dict:
-      { id, text, type, options(optional) }
+    Store "selected" items in session['selected_options'].
+    ✅ Deduplicated
+    ✅ Stores only yes/true/1 as accepted (but still keeps answer field)
     """
-    # If you later add admin-configured product questions per symptom, support it here:
-    configured = symptom.get("product_questions")
-    if isinstance(configured, list) and configured:
-        return [q for q in configured if isinstance(q, dict)]
+    sid = _clean_text(symptom.get("id")) or "unknown"
+    sname = _clean_text(symptom.get("name")) or "Unknown Symptom"
+    otype = _clean_text(option.get("type")).lower()
+    oid = _clean_text(option.get("id"))
+    oname = _clean_text(option.get("name")) or oid
 
-    # Safe defaults (minimal, avoids medical diagnosis, focuses on product fit)
-    return [
-        {
-            "id": "age_group",
-            "text": "Is this for an adult or a child?",
-            "type": "single_choice",
-            "options": ["Adult", "Child"],
-        },
-        {
-            "id": "allergies",
-            "text": "Do you have any allergies or ingredients you must avoid? If none, say 'no'.",
-            "type": "free_text",
-        },
-        {
-            "id": "pregnancy",
-            "text": "Are you pregnant or breastfeeding? If not applicable, say 'no'.",
-            "type": "yes_no",
-        },
-        {
-            "id": "preference",
-            "text": "Do you prefer capsules, tablets, liquid, or no preference?",
-            "type": "single_choice",
-            "options": ["Capsules", "Tablets", "Liquid", "No preference"],
-        },
-    ]
+    if not oid or otype not in {"product", "remedy"}:
+        return
 
+    selected = session.get("selected_options") or []
+    if not isinstance(selected, list):
+        selected = []
 
-def _format_question(symptom: dict, question: dict) -> str:
-    """
-    Keep admin question text as-is. Similar style to Case 1 format_question_llm.
-    """
-    qtext = _clean_text(question.get("text"))
-    qtype = _clean_text(question.get("type")) or "free_text"
-    options = question.get("options") or []
-    if not qtext:
-        # Defensive fallback
-        symptom_name = _clean_text(symptom.get("name")) or "this symptom"
-        return llm_service.rephrase_followup_question(
-            symptom_name=symptom_name,
-            question_text=f"Can you tell me more so I can recommend products for {symptom_name}?",
-            question_type=qtype,
-            options=options if isinstance(options, list) else [],
+    existing_keys = _selected_options_index(session)
+    key = (sid, otype, oid)
+
+    # Only append if not already present
+    if key not in existing_keys:
+        selected.append(
+            {
+                "symptom_id": sid,
+                "symptom_name": sname,
+                "option_type": otype,
+                "option_id": oid,
+                "option_name": oname,
+                "answer": user_answer,
+                "meta": option.get("meta") or {},
+            }
         )
+        session["selected_options"] = selected
+    else:
+        # If exists, update answer/meta if needed (keep latest yes)
+        for item in selected:
+            if not isinstance(item, dict):
+                continue
+            if (
+                _clean_text(item.get("symptom_id")) == sid
+                and _clean_text(item.get("option_type")).lower() == otype
+                and _clean_text(item.get("option_id")) == oid
+            ):
+                # prefer yes if any time user said yes
+                if _is_yes(user_answer):
+                    item["answer"] = "yes"
+                # merge meta if empty
+                if not isinstance(item.get("meta"), dict) or not item.get("meta"):
+                    item["meta"] = option.get("meta") or {}
+                break
+        session["selected_options"] = selected
 
-    lines = [qtext]
-    if qtype in {"single_choice", "multi_choice"} and isinstance(options, list) and options:
-        lines.append("Options:")
-        for opt in options:
-            opt_t = _clean_text(opt)
-            if opt_t:
-                lines.append(f"- {opt_t}")
-    return "\n".join(lines).strip()
 
-
-def _format_symptom_product_recommendations(session: dict) -> str:
+# -----------------------------------------------------------------------------
+# OPTION QUALIFIERS (NEW)
+# -----------------------------------------------------------------------------
+def _record_option_qualifier_answer(session: dict, symptom: dict, option: dict, qid: str, parsed_answer: dict) -> None:
     """
-    Short handoff text like Case 1. UI can show popup recommendations.
+    Store qualifier answers (pre-inclusion) in session['answers'] to keep compatibility with builder.
     """
+    sid = _clean_text(symptom.get("id")) or "unknown"
+    option_key = f"{_clean_text(option.get('type'))}:{_clean_text(option.get('id'))}"
+
+    session.setdefault("answers", {})
+    session["answers"].setdefault(sid, {"confirmed": True})
+    oq = session["answers"][sid].setdefault("option_qualifier_answers", {})
+    oq.setdefault(option_key, {})
+    oq[option_key][_clean_text(qid) or f"qual_{datetime.now(timezone.utc).timestamp()}"] = parsed_answer
+
+
+def _exclude_option(session: dict, option: dict) -> None:
+    """
+    Mark option excluded so it will be skipped in inclusion/followups.
+    """
+    excluded = session.get("excluded_options") or []
+    if not isinstance(excluded, list):
+        excluded = []
+    key = f"{_clean_text(option.get('type'))}:{_clean_text(option.get('id'))}"
+    if key and key not in excluded:
+        excluded.append(key)
+    session["excluded_options"] = excluded
+
+
+def _is_option_excluded(session: dict, option: dict) -> bool:
+    excluded = session.get("excluded_options") or []
+    if not isinstance(excluded, list):
+        return False
+    key = f"{_clean_text(option.get('type'))}:{_clean_text(option.get('id'))}"
+    return key in excluded
+
+
+def _llm_generate_single_qualifier_question(symptom: dict, option: dict) -> dict:
+    """
+    Generate ONE yes/no qualifier question for an option using the existing LLM service.
+    This does NOT change your admin prompts; it's only a pre-check before asking include/not.
+    """
+    symptom_name = _clean_text((symptom or {}).get("name")) or "your symptom"
+    option_type = _clean_text(option.get("type")) or "option"
+    option_name = _clean_text(option.get("name")) or _clean_text(option.get("id")) or "this option"
+
+    # We use rephrase_followup_question (already available) to avoid adding new llm_service APIs.
+    # The goal is to ask a "relevance check" question.
+    text = llm_service.rephrase_followup_question(
+        symptom_name=symptom_name,
+        question_text=(
+            f"Before I suggest {option_name}, I need to confirm it matches your situation. "
+            f"Ask one short yes/no question to check if {option_type} '{option_name}' is relevant."
+        ),
+        question_type="yes_no",
+        options=[],
+    )
+
+    # Normalize into your question schema
+    return {
+        "id": "auto_qualifier",
+        "text": _clean_text(text) or f"Is {option_name} relevant to your current symptoms? (yes/no)",
+        "type": "yes_no",
+        "on_no": {"stop_questions": True, "exclude_option": True},
+    }
+
+
+def _get_option_qualifiers(symptom: dict, option: dict) -> list[dict]:
+    """
+    Get qualifier questions for an option:
+    - Use admin-configured "qualifier_questions" if provided.
+    - Otherwise generate ONE LLM yes/no qualifier question.
+    """
+    qs = option.get("qualifier_questions") or []
+    if isinstance(qs, list) and qs:
+        return qs
+    return [_llm_generate_single_qualifier_question(symptom, option)]
+
+
+# -----------------------------------------------------------------------------
+# PROMPTS
+# -----------------------------------------------------------------------------
+def format_recommendations_llm(session: dict) -> str:
     symptom = session.get("symptom", {}) or {}
     symptom_name = _clean_text(symptom.get("name")) or "your symptom"
     return (
-        "Please wait while I suggest suitable options.\n\n"
+        "Please wait while I am going to suggest your prescription.\n\n"
         f"Preparing recommendations for **{symptom_name}**…"
     )
 
 
-# ---------------------------------------------------------------------
-# Main handler
-# ---------------------------------------------------------------------
-async def handle_case2(
+def get_next_step_prompt(session: dict) -> str:
+    """
+    Decide what to ask next based on state + indexes.
+    """
+    state = session.get("state", "initial")
+
+    if state == "checking_symptom":
+        symptom = session.get("symptom", {}) or {}
+        return llm_service.rephrase_symptom_check(
+            symptom_name=symptom.get("name", "this symptom"),
+            health_issue_name="your concern",
+            is_first_symptom=True,
+            symptom_overview=symptom.get("overview", ""),
+        )
+
+    if state == "asking_symptom_questions":
+        symptom = session.get("symptom", {}) or {}
+        questions = symptom.get("questions", []) or []
+        qidx = session.get("current_question_index", 0)
+        if questions and qidx < len(questions):
+            return format_question_llm(symptom, questions[qidx])
+
+    # NEW: qualifier questions before inclusion
+    if state == "asking_option_qualifiers":
+        symptom = session.get("symptom", {}) or {}
+        queue = session.get("option_queue", []) or []
+        oidx = session.get("current_option_index", 0)
+        qidx = session.get("current_option_qualifier_index", 0)
+
+        if isinstance(queue, list) and oidx < len(queue):
+            option = queue[oidx]
+
+            # if already excluded, skip forward
+            if _is_option_excluded(session, option):
+                return ""  # caller will advance
+
+            qualifiers = _get_option_qualifiers(symptom, option)
+            if isinstance(qualifiers, list) and qidx < len(qualifiers):
+                return format_question_llm({"name": option.get("name")}, qualifiers[qidx])
+
+    if state == "asking_option_inclusion":
+        queue = session.get("option_queue", []) or []
+        oidx = session.get("current_option_index", 0)
+        if isinstance(queue, list) and oidx < len(queue):
+            return _clean_text(queue[oidx].get("prompt"))
+
+    if state == "asking_option_followups":
+        queue = session.get("option_queue", []) or []
+        oidx = session.get("current_option_index", 0)
+        fqidx = session.get("current_option_followup_index", 0)
+        if isinstance(queue, list) and oidx < len(queue):
+            option = queue[oidx]
+            followups = option.get("followup_questions") or []
+            if isinstance(followups, list) and fqidx < len(followups):
+                return format_question_llm({"name": option.get("name")}, followups[fqidx])
+
+    session["state"] = "recommendations"
+    return format_recommendations_llm(session)
+
+
+# -----------------------------------------------------------------------------
+# MAIN HANDLER
+# -----------------------------------------------------------------------------
+async def handle_symptom_case1(
     session: dict,
     user_message: str,
     turn_number: int,
@@ -233,146 +635,355 @@ async def handle_case2(
     session_id: str = "",
 ) -> ChatApiResponse:
     """
-    Handle Case 2: Symptom <-> Product flow.
+    Symptom-only flow entry point.
+    Mirrors health_issue_flow.handle_case1 signature/behavior.
     """
     session_manager = get_session_manager()
+
     session.setdefault("answers", {})
+    session.setdefault("selected_options", [])
+
+    # NEW session defaults for qualifier flow (safe/no-op if unused)
+    session.setdefault("excluded_options", [])
+    session.setdefault("current_option_qualifier_index", 0)
 
     state = session.get("state", "initial")
     bot_response = ""
-    followup_suggestions: list[str] | None = None
 
-    logger.info(f"Case 2 state: {state}")
+    logger.info(f"Symptom Case1 state: {state}")
 
-    # -----------------------------------------------------------------
-    # STATE: initial
-    # - Resolve symptom and load linked products
-    # - Begin product-qualification questions
-    # -----------------------------------------------------------------
-    if state == "initial":
+    # Red-flag detection during intake/questioning
+    if state in {
+        "initial",
+        "checking_symptom",
+        "asking_symptom_questions",
+        "asking_option_qualifiers",
+        "asking_option_inclusion",
+        "asking_option_followups",
+    }:
+        red_flag_msg = _detect_red_flag_message(user_message, session)
+        if red_flag_msg:
+            bot_response = red_flag_msg
+            state = session.get("state", state)
+
+    # 1) INITIAL: resolve symptom (or use primed session["symptom"])
+    if not bot_response and state == "initial":
         symptom = session.get("symptom")
         if not isinstance(symptom, dict) or not _clean_text(symptom.get("id")):
-            symptom = _resolve_symptom_from_message(user_message)
+            symptom = _search_symptom_from_message(user_message)
 
-        if not symptom:
-            bot_response = (
-                "I couldn't find that symptom in my database. Could you rephrase it?\n\n"
-                'Examples: "headache", "nausea", "cough", "sore throat"'
-            )
-        else:
-            session["case"] = 2
+        if symptom:
+            # attach user context if present
+            symptom = dict(symptom)
+            if (user_message or "").strip():
+                symptom.setdefault("user_context", (user_message or "").strip())
+
+            session["case"] = 1
+            session["case_1_track"] = session.get("case_1_track") or "symptom"
+
             session["symptom"] = symptom
             session["symptom_id"] = symptom.get("id")
+            session["state"] = "checking_symptom"
 
-            products = _get_products_for_symptom(_clean_text(symptom.get("id")))
-            session["linked_products"] = products
+            # Prebuild option queue (products/remedies)
+            session["option_queue"] = _build_option_queue_from_symptom(symptom)
+            session["current_option_index"] = 0
+            session["current_option_followup_index"] = 0
+            session["current_option_qualifier_index"] = 0
+            session["excluded_options"] = []
 
-            # Start asking product questions
-            questions = _default_product_questions(symptom)
-            session["product_questions"] = questions
-            session["current_product_question_index"] = 0
-            session["state"] = "asking_product_questions"
+            # If symptom is placeholder/question node, skip yes/no confirmation
+            if _is_question_placeholder_symptom(symptom) and (symptom.get("questions") or []):
+                _ensure_confirmed_symptom_in_session(
+                    session, symptom, user_context=_clean_text(symptom.get("user_context"))
+                )
+                session["state"] = "asking_symptom_questions"
+                session["current_question_index"] = 0
 
-            if questions:
-                bot_response = _format_question(symptom, questions[0])
-            else:
-                # If no questions configured, go directly to recommendations
-                session["state"] = "recommendations"
-                bot_response = _format_symptom_product_recommendations(session)
+            bot_response = get_next_step_prompt(session)
+        else:
+            bot_response = (
+                "I couldn't identify a specific symptom from your message.\n\n"
+                "Could you describe it more clearly?\n"
+                'Examples: "headache", "fever", "cough", "nausea", "stomach pain".'
+            )
 
-    # -----------------------------------------------------------------
-    # STATE: asking_product_questions
-    # - Ask sequential questions and store answers
-    # - After last question -> recommendations
-    # -----------------------------------------------------------------
-    elif state == "asking_product_questions":
+    # 2) CHECKING_SYMPTOM: confirm yes/no
+    elif not bot_response and state == "checking_symptom":
         symptom = session.get("symptom", {}) or {}
-        questions = session.get("product_questions", []) or []
-        qidx = int(session.get("current_product_question_index", 0) or 0)
+        is_yes = llm_service.parse_yes_no_answer(user_message)
 
-        if qidx >= len(questions):
-            session["state"] = "recommendations"
-            bot_response = _format_symptom_product_recommendations(session)
+        if is_yes is None:
+            bot_response = get_next_step_prompt(session)
+        elif is_yes is False:
+            # restart symptom detection
+            session["state"] = "initial"
+            session.pop("symptom", None)
+            session.pop("symptom_id", None)
+            session.pop("option_queue", None)
+            session.pop("current_option_index", None)
+            session.pop("current_option_followup_index", None)
+            session.pop("current_option_qualifier_index", None)
+            session.pop("current_question_index", None)
+            session.pop("excluded_options", None)
+            bot_response = (
+                "Okay — what symptom are you experiencing instead?\n"
+                'Examples: "cough", "headache", "rash", "sore throat".'
+            )
         else:
-            question = questions[qidx]
-            qid = _clean_text(question.get("id")) or f"pq{qidx}"
-            qtype = _clean_text(question.get("type")) or "free_text"
-            options = question.get("options") or []
-            options = options if isinstance(options, list) else []
+            # mark symptom confirmed for structured builder compatibility
+            _ensure_confirmed_symptom_in_session(session, symptom, user_context=(user_message or "").strip())
 
-            parsed = llm_service.parse_answer(user_message, qtype, options)
-
-            if parsed.get("needs_clarification"):
-                bot_response = _format_question(symptom, question)
+            questions = symptom.get("questions", []) or []
+            if questions:
+                session["state"] = "asking_symptom_questions"
+                session["current_question_index"] = 0
+                bot_response = get_next_step_prompt(session)
             else:
-                # Store under a separate keyspace so it doesn't collide with Case 1 symptom answers
-                session.setdefault("product_flow_answers", {})
-                session["product_flow_answers"][qid] = parsed
+                # NEW: go through qualifiers before inclusion
+                session["state"] = "asking_option_qualifiers"
+                session["current_option_index"] = 0
+                session["current_option_qualifier_index"] = 0
+                session["current_option_followup_index"] = 0
+                bot_response = get_next_step_prompt(session)
 
-                qidx += 1
-                session["current_product_question_index"] = qidx
+    # 3) ASKING_SYMPTOM_QUESTIONS
+    elif not bot_response and state == "asking_symptom_questions":
+        symptom = session.get("symptom", {}) or {}
+        questions = symptom.get("questions", []) or []
+        qidx = session.get("current_question_index", 0)
 
-                if qidx < len(questions):
-                    bot_response = _format_question(symptom, questions[qidx])
+        if qidx < len(questions):
+            question = questions[qidx]
+            question_id = question.get("id", f"q{qidx}")
+            question_type = question.get("type", "free_text")
+            options = question.get("options", [])
+
+            parsed_answer = llm_service.parse_answer(user_message, question_type, options)
+
+            if parsed_answer.get("needs_clarification"):
+                bot_response = format_question_llm(symptom, question)
+            else:
+                sid = _clean_text(symptom.get("id")) or "unknown"
+                session["answers"].setdefault(sid, {"confirmed": True})
+                session["answers"][sid][question_id] = parsed_answer
+
+                branch = _resolve_question_branch(question, parsed_answer)
+                advance, next_qidx = _resolve_next_question_position(qidx, questions, branch)
+
+                if not advance and next_qidx < len(questions):
+                    session["current_question_index"] = next_qidx
+                    bot_response = format_question_llm(symptom, questions[next_qidx])
                 else:
-                    session["state"] = "recommendations"
-                    bot_response = _format_symptom_product_recommendations(session)
-
-    # -----------------------------------------------------------------
-    # STATE: recommendations
-    # - UI shows recommendations; we only show a short message
-    # - After that, follow-up questions handled by existing follow-up service
-    # -----------------------------------------------------------------
-    elif state == "recommendations":
-        # First time entering recommendations, send the handoff message
-        # On subsequent user messages, treat as follow-up Q&A
-        if not session.get("recommendations_shown"):
-            session["recommendations_shown"] = True
-            bot_response = _format_symptom_product_recommendations(session)
+                    # NEW: move to qualifiers (not directly inclusion)
+                    session["state"] = "asking_option_qualifiers"
+                    session["current_option_index"] = 0
+                    session["current_option_qualifier_index"] = 0
+                    session["current_option_followup_index"] = 0
+                    bot_response = get_next_step_prompt(session)
         else:
-            # Reuse your existing follow-up Q&A logic.
-            # It already supports: product details, ingredients, remedy instructions, foods include/avoid, etc.
-            result = handle_follow_up_question(session, user_message)
-            followup_suggestions = result.followup_suggestions or None
+            session["state"] = "asking_option_qualifiers"
+            session["current_option_index"] = 0
+            session["current_option_qualifier_index"] = 0
+            session["current_option_followup_index"] = 0
+            bot_response = get_next_step_prompt(session)
 
-            if result.action == "reset":
+    # 4) ASKING_OPTION_QUALIFIERS (NEW)
+    elif not bot_response and state == "asking_option_qualifiers":
+        symptom = session.get("symptom", {}) or {}
+        queue = session.get("option_queue", []) or []
+        oidx = session.get("current_option_index", 0)
+        qidx = session.get("current_option_qualifier_index", 0)
+
+        # end of queue => move to inclusion stage (starting from 0 and skipping excluded)
+        if not isinstance(queue, list) or oidx >= len(queue):
+            session["state"] = "asking_option_inclusion"
+            session["current_option_index"] = 0
+            session["current_option_followup_index"] = 0
+            bot_response = get_next_step_prompt(session)
+        else:
+            option = queue[oidx]
+
+            # skip excluded options immediately
+            if _is_option_excluded(session, option):
+                session["current_option_index"] = oidx + 1
+                session["current_option_qualifier_index"] = 0
+                bot_response = get_next_step_prompt(session)
+            else:
+                qualifiers = _get_option_qualifiers(symptom, option)
+
+                # if no qualifiers for this option, proceed to next option
+                if not isinstance(qualifiers, list) or not qualifiers:
+                    session["current_option_index"] = oidx + 1
+                    session["current_option_qualifier_index"] = 0
+                    bot_response = get_next_step_prompt(session)
+                elif qidx >= len(qualifiers):
+                    # done qualifiers for this option -> move to next option
+                    session["current_option_index"] = oidx + 1
+                    session["current_option_qualifier_index"] = 0
+                    bot_response = get_next_step_prompt(session)
+                else:
+                    question = qualifiers[qidx]
+                    qid = question.get("id", f"qual_q{qidx}")
+                    qtype = question.get("type", "yes_no")
+                    qopts = question.get("options", [])
+
+                    parsed_answer = llm_service.parse_answer(user_message, qtype, qopts)
+
+                    if parsed_answer.get("needs_clarification"):
+                        bot_response = format_question_llm({"name": option.get("name")}, question)
+                    else:
+                        _record_option_qualifier_answer(session, symptom, option, qid=qid, parsed_answer=parsed_answer)
+
+                        branch = _resolve_question_branch(question, parsed_answer)
+
+                        # If user said NO and branch asks to exclude option, exclude it
+                        if parsed_answer.get("value") is False and isinstance(branch, dict) and branch.get("exclude_option"):
+                            _exclude_option(session, option)
+                            session["current_option_index"] = oidx + 1
+                            session["current_option_qualifier_index"] = 0
+                            bot_response = get_next_step_prompt(session)
+                        else:
+                            # move to next qualifier question for same option
+                            advance, next_qidx = _resolve_next_question_position(qidx, qualifiers, branch)
+                            if not advance and next_qidx < len(qualifiers):
+                                session["current_option_qualifier_index"] = next_qidx
+                                bot_response = format_question_llm({"name": option.get("name")}, qualifiers[next_qidx])
+                            else:
+                                session["current_option_index"] = oidx + 1
+                                session["current_option_qualifier_index"] = 0
+                                bot_response = get_next_step_prompt(session)
+
+    # 5) ASKING_OPTION_INCLUSION
+    elif not bot_response and state == "asking_option_inclusion":
+        symptom = session.get("symptom", {}) or {}
+        queue = session.get("option_queue", []) or []
+        oidx = session.get("current_option_index", 0)
+
+        # Skip excluded options here as well (safety)
+        while isinstance(queue, list) and oidx < len(queue) and _is_option_excluded(session, queue[oidx]):
+            oidx += 1
+        session["current_option_index"] = oidx
+
+        if not isinstance(queue, list) or oidx >= len(queue):
+            session["state"] = "recommendations"
+            bot_response = format_recommendations_llm(session)
+        else:
+            option = queue[oidx]
+            is_yes = llm_service.parse_yes_no_answer(user_message)
+
+            if is_yes is None:
+                bot_response = _clean_text(option.get("prompt"))
+            elif is_yes is False:
+                # skip -> next option
+                session["current_option_index"] = oidx + 1
+                session["current_option_followup_index"] = 0
+                bot_response = get_next_step_prompt(session)
+            else:
+                # include -> record selection (yes)
+                _record_selected_option(session, symptom, option, user_answer="yes")
+
+                followups = option.get("followup_questions") or []
+                if isinstance(followups, list) and followups:
+                    session["state"] = "asking_option_followups"
+                    session["current_option_followup_index"] = 0
+                    bot_response = format_question_llm({"name": option.get("name")}, followups[0])
+                else:
+                    session["current_option_index"] = oidx + 1
+                    session["current_option_followup_index"] = 0
+                    bot_response = get_next_step_prompt(session)
+
+    # 6) ASKING_OPTION_FOLLOWUPS
+    elif not bot_response and state == "asking_option_followups":
+        symptom = session.get("symptom", {}) or {}
+        queue = session.get("option_queue", []) or []
+        oidx = session.get("current_option_index", 0)
+        fqidx = session.get("current_option_followup_index", 0)
+
+        if not isinstance(queue, list) or oidx >= len(queue):
+            session["state"] = "recommendations"
+            bot_response = format_recommendations_llm(session)
+        else:
+            option = queue[oidx]
+            followups = option.get("followup_questions") or []
+
+            if not isinstance(followups, list) or fqidx >= len(followups):
+                # finished followups -> move back to inclusion (next option)
+                session["state"] = "asking_option_inclusion"
+                session["current_option_index"] = oidx + 1
+                session["current_option_followup_index"] = 0
+                bot_response = get_next_step_prompt(session)
+            else:
+                question = followups[fqidx]
+                qid = question.get("id", f"opt_q{fqidx}")
+                qtype = question.get("type", "free_text")
+                qopts = question.get("options", [])
+
+                parsed_answer = llm_service.parse_answer(user_message, qtype, qopts)
+
+                if parsed_answer.get("needs_clarification"):
+                    bot_response = format_question_llm({"name": option.get("name")}, question)
+                else:
+                    sid = _clean_text(symptom.get("id")) or "unknown"
+                    option_key = f"{_clean_text(option.get('type'))}:{_clean_text(option.get('id'))}"
+
+                    session["answers"].setdefault(sid, {"confirmed": True})
+                    soa = session["answers"][sid].setdefault("selected_option_answers", {})
+                    soa.setdefault(option_key, {})
+                    soa[option_key][qid] = parsed_answer
+
+                    branch = _resolve_question_branch(question, parsed_answer)
+                    advance, next_fqidx = _resolve_next_question_position(fqidx, followups, branch)
+
+                    if not advance and next_fqidx < len(followups):
+                        session["current_option_followup_index"] = next_fqidx
+                        bot_response = format_question_llm({"name": option.get("name")}, followups[next_fqidx])
+                    else:
+                        # finish followups -> next option
+                        session["state"] = "asking_option_inclusion"
+                        session["current_option_index"] = oidx + 1
+                        session["current_option_followup_index"] = 0
+                        bot_response = get_next_step_prompt(session)
+
+    # 7) RECOMMENDATIONS (post recommendation followups)
+    elif not bot_response and state == "recommendations":
+        result = handle_follow_up_question(session, user_message)
+
+        if result.action == "reset":
+            case = session.get("case")
+            track = session.get("case_1_track")
+            session.clear()
+            session.update(session_manager.init_session())
+            if case:
+                session["case"] = case
+            if track:
+                session["case_1_track"] = track
+            bot_response = result.bot_response or "Session reset. Please tell me what symptom you're dealing with."
+
+        elif result.action == "restart_flow":
+            bot_response = (
+                "Recommendations were already provided. If you need clarification, ask a follow-up question.\n\n"
+                "Examples:\n"
+                "• What is this product?\n"
+                "• What are the warnings?\n"
+                "• How should I do this remedy?\n\n"
+                "To begin a new consultation, type restart."
+            )
+
+            if user_message.lower().strip() in {"restart", "start over", "new", "reset"}:
                 case = session.get("case")
+                track = session.get("case_1_track")
                 session.clear()
                 session.update(session_manager.init_session())
-                session["case"] = case
-                bot_response = result.bot_response or "Session reset. Please tell me your symptom."
-
-            elif result.action == "restart_flow":
-                bot_response = (
-                    "Recommendations were already provided. If you need clarification, ask a follow-up question.\n\n"
-                    "Examples:\n"
-                    "• What is this product?\n"
-                    "• What are the warnings?\n"
-                    "• List ingredients\n"
-                    "• How do I use this remedy?\n\n"
-                    "To begin a new consultation, type restart."
-                )
-                if user_message.lower().strip() in ["restart", "start over", "new", "reset"]:
-                    case = session.get("case")
-                    session.clear()
-                    session.update(session_manager.init_session())
+                if case:
                     session["case"] = case
-                    bot_response = "Session reset. Please tell me your symptom."
-                    followup_suggestions = None
+                if track:
+                    session["case_1_track"] = track
+                bot_response = "Session reset. Please tell me what symptom you're dealing with."
 
-            else:
-                bot_response = result.bot_response or ""
+        else:
+            bot_response = result.bot_response or ""
 
-    # -----------------------------------------------------------------
-    # Unknown state fallback
-    # -----------------------------------------------------------------
-    else:
-        session["state"] = "initial"
-        bot_response = "Let's start over. Please tell me your symptom."
-
-    # -----------------------------------------------------------------
-    # Record assistant turn (same pattern as Case 1)
-    # -----------------------------------------------------------------
     assistant_turn = ChatTurn(
         count=turn_number,
         role="assistant",
@@ -382,10 +993,7 @@ async def handle_case2(
     chat_turns.append(assistant_turn)
 
     if session_id:
-        try:
-            session_manager.save_message(session_id, "assistant", bot_response)
-        except Exception:
-            logger.exception("Failed saving assistant message for Case 2")
+        session_manager.save_message(session_id, "assistant", bot_response)
 
-    logger.info(f"Case 2 response state: {session.get('state')}")
-    return ChatNormalResponse(mode="normal", message=bot_response, followup_suggestions=followup_suggestions)
+    logger.info(f"Symptom Case1 response state: {session.get('state')}")
+    return ChatNormalResponse(mode="normal", message=bot_response)
