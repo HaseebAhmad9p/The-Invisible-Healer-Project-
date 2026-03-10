@@ -1,0 +1,80 @@
+ M ../../.DS_Store
+ M admin-frontend/package-lock.json
+ M admin-frontend/src/api/config.ts
+ M admin-frontend/src/api/httpClient.ts
+ M admin-frontend/src/features/admin/api/adminApi.ts
+ M admin-frontend/src/features/admin/api/adminClient.ts
+ M admin-frontend/src/features/admin/pages/ConsultationsPage.tsx
+ M admin-frontend/src/features/admin/pages/EntityContentEditorPage.tsx
+ M admin-frontend/src/features/admin/types.ts
+ M backend/.env.example
+ M backend/app/api/v1/catalog.py
+ M backend/app/api/v1/chat.py
+ M backend/app/api/v1/chat_history.py
+ M backend/app/core/config.py
+ M backend/app/core/llm_rules.py
+ M backend/app/main.py
+ M backend/app/schemas/admin.py
+ M backend/app/schemas/chat.py
+ M backend/app/schemas/chat_history.py
+ M backend/app/services/chat/followup/pipeline.py
+ M backend/app/services/chat/greeting_service.py
+ M backend/app/services/chat/llm_router/fetchers.py
+ M backend/app/services/chat/llm_router/formatters.py
+ M backend/app/services/chat/llm_router/routes.py
+ M backend/app/services/chat/llm_router/routing.py
+ M backend/app/services/chat/recommendation/builder.py
+ M backend/app/services/chat/recommendation/service.py
+ M backend/app/services/chat/session_manager.py
+ M backend/app/services/llm_service.py
+ M backend/env.development
+ M backend/env.example
+ M backend/env.production
+ M backend/requirements.txt
+ M chatbot-frontend/src/api/config.ts
+ M chatbot-frontend/src/api/httpClient.ts
+ M chatbot-frontend/src/app/App.tsx
+ M chatbot-frontend/src/app/routes.tsx
+ M chatbot-frontend/src/features/auth/api/authApi.ts
+ M chatbot-frontend/src/features/auth/components/LoginForm.tsx
+ M chatbot-frontend/src/features/auth/components/SignupForm.tsx
+ D chatbot-frontend/src/features/auth/hooks/useAuth.ts
+ M chatbot-frontend/src/features/chat/api/catalogApi.ts
+ M chatbot-frontend/src/features/chat/api/prescriptionApi.ts
+ M chatbot-frontend/src/features/chat/components/ChatSidebar.tsx
+ M chatbot-frontend/src/features/chat/components/ChatWindow.tsx
+ M chatbot-frontend/src/features/chat/components/prescription/PrescriptionOverlay.tsx
+ M chatbot-frontend/src/features/chat/hooks/useChat.ts
+ M chatbot-frontend/src/features/history/api/historyApi.ts
+ M chatbot-frontend/src/features/history/hooks/useChatHistory.ts
+ M chatbot-frontend/src/features/settings/api/settingsApi.ts
+ M chatbot-frontend/src/features/settings/components/SettingsForm.tsx
+ M chatbot-frontend/src/layouts/SessionShell.tsx
+ M chatbot-frontend/src/pages/Chat.tsx
+ M chatbot-frontend/src/pages/Landing.tsx
+ M chatbot-frontend/src/shared/types/api.ts
+ M chatbot-frontend/vite.config.ts
+?? "../../Version 2/"
+?? .planning/
+?? backend/app/api/v1/auth.py
+?? backend/app/schemas/auth.py
+?? backend/app/services/auth/
+?? backend/supabase/migrations/018_update_chat_session.sql
+?? backend/supabase/migrations/019_update_consultation_status_workflow.sql
+?? backend/supabase/migrations/020_create_auth_tables.sql
+?? backend/supabase/migrations/021_refresh_service_role_grants.sql
+?? backend/supabase/migrations/022_link_chat_sessions_to_app_users.sql
+?? backend/supabase/migrations/023_create_auth_action_tokens.sql
+?? chatbot-frontend/.env.example
+?? chatbot-frontend/src/features/auth/components/ForgotPasswordForm.tsx
+?? chatbot-frontend/src/features/auth/components/ProtectedRoute.tsx
+?? chatbot-frontend/src/features/auth/components/ResetPasswordForm.tsx
+?? chatbot-frontend/src/features/auth/components/VerifyEmailForm.tsx
+?? chatbot-frontend/src/features/auth/context/
+?? chatbot-frontend/src/features/chat/components/prescription/DoctorConsultationCard.tsx
+?? chatbot-frontend/src/pages/DoctorDetail.tsx
+?? chatbot-frontend/src/pages/Doctors.tsx
+?? chatbot-frontend/src/pages/ForgotPassword.tsx
+?? chatbot-frontend/src/pages/ResetPassword.tsx
+?? chatbot-frontend/src/pages/VerifyEmail.tsx
+?? "security threat skill.md"

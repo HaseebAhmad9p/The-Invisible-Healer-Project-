@@ -1,0 +1,5 @@
+-- ============================================
+-- Table: public.food_symptoms
+-- Rows: 0
+-- ============================================
+-- No rows in public.food_symptoms

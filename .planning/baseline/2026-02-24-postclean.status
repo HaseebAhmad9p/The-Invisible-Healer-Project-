@@ -1,0 +1,71 @@
+ M .DS_Store
+ M test/The-Invisible-Healer-Project--test/admin-frontend/package-lock.json
+ M test/The-Invisible-Healer-Project--test/admin-frontend/src/api/config.ts
+ M test/The-Invisible-Healer-Project--test/admin-frontend/src/api/httpClient.ts
+ M test/The-Invisible-Healer-Project--test/admin-frontend/src/features/admin/api/adminApi.ts
+ M test/The-Invisible-Healer-Project--test/admin-frontend/src/features/admin/api/adminClient.ts
+ M test/The-Invisible-Healer-Project--test/admin-frontend/src/features/admin/pages/ConsultationsPage.tsx
+ M test/The-Invisible-Healer-Project--test/admin-frontend/src/features/admin/pages/EntityContentEditorPage.tsx
+ M test/The-Invisible-Healer-Project--test/admin-frontend/src/features/admin/types.ts
+ M test/The-Invisible-Healer-Project--test/backend/.env.example
+ M test/The-Invisible-Healer-Project--test/backend/app/api/v1/catalog.py
+ M test/The-Invisible-Healer-Project--test/backend/app/api/v1/chat.py
+ M test/The-Invisible-Healer-Project--test/backend/app/api/v1/chat_history.py
+ M test/The-Invisible-Healer-Project--test/backend/app/core/config.py
+ M test/The-Invisible-Healer-Project--test/backend/app/core/llm_rules.py
+ M test/The-Invisible-Healer-Project--test/backend/app/main.py
+ M test/The-Invisible-Healer-Project--test/backend/app/schemas/admin.py
+ M test/The-Invisible-Healer-Project--test/backend/app/schemas/chat.py
+ M test/The-Invisible-Healer-Project--test/backend/app/schemas/chat_history.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/followup/pipeline.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/greeting_service.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/llm_router/fetchers.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/llm_router/formatters.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/llm_router/routes.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/llm_router/routing.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/recommendation/builder.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/recommendation/service.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/chat/session_manager.py
+ M test/The-Invisible-Healer-Project--test/backend/app/services/llm_service.py
+ M test/The-Invisible-Healer-Project--test/backend/env.development
+ M test/The-Invisible-Healer-Project--test/backend/env.example
+ M test/The-Invisible-Healer-Project--test/backend/env.production
+ M test/The-Invisible-Healer-Project--test/backend/requirements.txt
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/api/config.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/api/httpClient.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/app/App.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/app/routes.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/auth/api/authApi.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/auth/components/LoginForm.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/auth/components/SignupForm.tsx
+ D test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/auth/hooks/useAuth.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/chat/api/catalogApi.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/chat/api/prescriptionApi.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/chat/components/ChatSidebar.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/chat/components/ChatWindow.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/chat/components/prescription/PrescriptionOverlay.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/chat/hooks/useChat.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/history/api/historyApi.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/history/hooks/useChatHistory.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/layouts/SessionShell.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/pages/Chat.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/pages/Landing.tsx
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/src/shared/types/api.ts
+ M test/The-Invisible-Healer-Project--test/chatbot-frontend/vite.config.ts
+?? "Version 2/"
+?? test/The-Invisible-Healer-Project--test/.planning/
+?? test/The-Invisible-Healer-Project--test/backend/app/api/v1/auth.py
+?? test/The-Invisible-Healer-Project--test/backend/app/schemas/auth.py
+?? test/The-Invisible-Healer-Project--test/backend/app/services/auth/
+?? test/The-Invisible-Healer-Project--test/backend/supabase/migrations/018_update_chat_session.sql
+?? test/The-Invisible-Healer-Project--test/backend/supabase/migrations/019_update_consultation_status_workflow.sql
+?? test/The-Invisible-Healer-Project--test/backend/supabase/migrations/020_create_auth_tables.sql
+?? test/The-Invisible-Healer-Project--test/backend/supabase/migrations/021_refresh_service_role_grants.sql
+?? test/The-Invisible-Healer-Project--test/backend/supabase/migrations/022_link_chat_sessions_to_app_users.sql
+?? test/The-Invisible-Healer-Project--test/chatbot-frontend/.env.example
+?? test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/auth/components/ProtectedRoute.tsx
+?? test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/auth/context/
+?? test/The-Invisible-Healer-Project--test/chatbot-frontend/src/features/chat/components/prescription/DoctorConsultationCard.tsx
+?? test/The-Invisible-Healer-Project--test/chatbot-frontend/src/pages/DoctorDetail.tsx
+?? test/The-Invisible-Healer-Project--test/chatbot-frontend/src/pages/Doctors.tsx
+?? "test/The-Invisible-Healer-Project--test/security threat skill.md"

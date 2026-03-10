@@ -1,0 +1,59 @@
+# Roadmap
+
+## Cross-cutting execution policy
+
+- Every new phase/plan must pass the security gate in `.planning/SECURITY.md`.
+- Security checks are required in plan success criteria and summary validation notes.
+
+## Milestone: Doctor Consultation Catalog + Chat CTA
+
+### Phase 04 - Doctor Consultation Catalog + Chat CTA
+
+- [x] 04-01: Backend public doctor catalog endpoints + recommendation doctor selection
+- [x] 04-02: Frontend catalog doctors list/detail + sidebar routes
+- [x] 04-03: Chat recommendation consultation card + verification
+
+## Milestone: Consultation Operations + Google Meet
+
+### Phase 05 - Consultation Lifecycle Metrics
+
+- [x] 05-01: Consultation workflow status update + admin KPI cards (made/cancelled/appeared/took consultation)
+
+## Milestone: User Authentication (Chatbot)
+
+### Phase 06 - Sign-In Foundation
+
+- [x] 06-01: Supabase auth integration for chatbot (email/password + Google OAuth + persistent auto-login)
+
+### Phase 07 - Backend Auth Source Of Truth
+
+- [x] 07-01: Backend auth tables + session-cookie auth API + chatbot switch to backend auth endpoints
+
+### Phase 08 - Authenticated Chat Memory
+
+- [x] 08-01: Link chat sessions to authenticated users + owned chat history/session restore API
+
+### Phase 09 - Auth Hardening (Next)
+
+- [x] 09-01: Email verification/forgot-password flow and stronger auth UX states
+- [x] 09-02: CSRF token flow + strict auth-only chat route enforcement
+- [x] 09-03: Security event alerting for auth anomalies
+
+## Milestone: Chat Baseline Parity
+
+### Phase 10 - Baseline UX Feature Completion
+
+- [x] 10-01: Rename/delete sessions, search/pin, copy/retry/regenerate/stop/edit-last, collapsible responsive sidebar
+
+## Milestone: Follow-Up Safety and Quality
+
+### Phase 11 - Follow-Up Question System (First Pass)
+
+- [x] 11-01: Backend follow-up runtime safety wrapper (intent/relevance/clarifying/repeat/length controls)
+- [x] 11-02: Session persistence + DB migration for follow-up state
+- [x] 11-03: Verification + implementation documentation in dated folder
+
+### Phase 12 - Follow-Up UI + Admin Runtime Controls
+
+- [x] 12-01: Structured follow-up suggestions contract + chatbot clickable suggestion chips
+- [x] 12-02: Admin runtime follow-up policy management + DB-backed config store

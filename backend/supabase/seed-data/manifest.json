@@ -1,0 +1,128 @@
+{
+  "generated_at": "2026-02-24T08:15:11.729274+00:00",
+  "tables": [
+    {
+      "table": "categories",
+      "rows": 5,
+      "chunk_file": "chunks/001_categories.sql"
+    },
+    {
+      "table": "symptoms",
+      "rows": 30,
+      "chunk_file": "chunks/002_symptoms.sql"
+    },
+    {
+      "table": "health_issues",
+      "rows": 3,
+      "chunk_file": "chunks/003_health_issues.sql"
+    },
+    {
+      "table": "products",
+      "rows": 24,
+      "chunk_file": "chunks/004_products.sql"
+    },
+    {
+      "table": "remedies",
+      "rows": 4,
+      "chunk_file": "chunks/005_remedies.sql"
+    },
+    {
+      "table": "red_flags",
+      "rows": 0,
+      "chunk_file": "chunks/006_red_flags.sql"
+    },
+    {
+      "table": "disease_symptoms",
+      "rows": 22,
+      "chunk_file": "chunks/007_disease_symptoms.sql"
+    },
+    {
+      "table": "food_categories",
+      "rows": 11,
+      "chunk_file": "chunks/008_food_categories.sql"
+    },
+    {
+      "table": "foods",
+      "rows": 29,
+      "chunk_file": "chunks/009_foods.sql"
+    },
+    {
+      "table": "health_issue_foods",
+      "rows": 37,
+      "chunk_file": "chunks/010_health_issue_foods.sql"
+    },
+    {
+      "table": "food_symptoms",
+      "rows": 0,
+      "chunk_file": "chunks/011_food_symptoms.sql"
+    },
+    {
+      "table": "blog_posts",
+      "rows": 0,
+      "chunk_file": "chunks/012_blog_posts.sql"
+    },
+    {
+      "table": "videos",
+      "rows": 0,
+      "chunk_file": "chunks/013_videos.sql"
+    },
+    {
+      "table": "doctors",
+      "rows": 0,
+      "chunk_file": "chunks/014_doctors.sql"
+    },
+    {
+      "table": "app_users",
+      "rows": 3,
+      "chunk_file": "chunks/015_app_users.sql"
+    },
+    {
+      "table": "auth_identities",
+      "rows": 3,
+      "chunk_file": "chunks/016_auth_identities.sql"
+    },
+    {
+      "table": "chat_sessions",
+      "rows": 135,
+      "chunk_file": "chunks/017_chat_sessions.sql"
+    },
+    {
+      "table": "chat_messages",
+      "rows": 3287,
+      "chunk_file": "chunks/018_chat_messages.sql"
+    },
+    {
+      "table": "consultation_requests",
+      "rows": 0,
+      "chunk_file": "chunks/019_consultation_requests.sql"
+    },
+    {
+      "table": "anonymous_submissions",
+      "rows": 0,
+      "chunk_file": "chunks/020_anonymous_submissions.sql"
+    },
+    {
+      "table": "auth_sessions",
+      "rows": 6,
+      "chunk_file": "chunks/021_auth_sessions.sql"
+    },
+    {
+      "table": "auth_audit_log",
+      "rows": 7,
+      "chunk_file": "chunks/022_auth_audit_log.sql"
+    },
+    {
+      "table": "auth_action_tokens",
+      "rows": 0,
+      "chunk_file": "chunks/023_auth_action_tokens.sql"
+    },
+    {
+      "table": "llm_cache",
+      "rows": 113,
+      "chunk_file": "chunks/024_llm_cache.sql"
+    }
+  ],
+  "total_tables": 24,
+  "total_rows": 3719,
+  "include_volatile": true
+}

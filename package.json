@@ -1,0 +1,17 @@
+{
+  "name": "the-invisible-healer",
+  "version": "1.0.0",
+  "description": "The Invisible Healer - AI Health Chatbot with Admin Panel",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n \"backend,chatbot,admin\" -c \"yellow,cyan,magenta\" \"npm run backend\" \"npm run chatbot\" \"npm run admin\"",
+    "chatbot": "npm run dev --prefix chatbot-frontend",
+    "admin": "npm run dev --prefix admin-frontend",
+    "backend": "cd backend && .venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000",
+    "build:chatbot": "npm run build --prefix chatbot-frontend",
+    "build:admin": "npm run build --prefix admin-frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

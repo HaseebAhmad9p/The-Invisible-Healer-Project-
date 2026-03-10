@@ -1,0 +1,1094 @@
+{
+  "meta": {
+    "started_at": "2026-03-01T06:02:10.550220+00:00",
+    "session_id": "f99671e9-0344-4c44-8b28-ca81a739018a",
+    "email": "gsd.followup.v4.1772344641@example.com",
+    "register_status": 201,
+    "csrf_present": true,
+    "question_turns": 14,
+    "yes_answers": 7,
+    "followups_executed": 30
+  },
+  "records": [
+    {
+      "user": "I have type 2 diabetes.",
+      "case": 1,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "I understand that you're managing Type 2 diabetes, and I'm here to help! Have you been experiencing frequent urination lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "yes",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been feeling really thirsty lately, more than usual?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "yes",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed any swelling, redness, or warmth in any part of your body lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "yes",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed any unexpected weight gain lately that seems unusual for you?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "yes",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been feeling more stressed or anxious lately, maybe with racing thoughts or trouble sleeping?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "yes",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed that any cuts or sores are taking longer than usual to heal?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "yes",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed if your blood pressure has been on the higher side lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "yes",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been noticing that your hands and feet feel cold more often than usual?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been experiencing any blurry vision lately, where things seem a bit fuzzy or out of focus?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been experiencing any trouble with constipation, like passing stools less often or feeling like you can’t fully empty your bowels?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed any signs of extra fat in your liver, like feeling unusually tired or having discomfort in your upper right abdomen?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you ever noticed that you snore loudly or feel like you’re gasping for air while you sleep?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been feeling more tired than usual or noticed any changes in your mood lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been experiencing any numbness, tingling, or burning sensations in your hands or feet lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Please wait while I am going to suggest your prescription.\n\nPreparing recommendations for **Diabetes Type 2**…",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "Why do I have type 2 diabetes? Did I do something wrong?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "You asked for the deeper reasons behind Diabetes Type 2. Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. Health Disease: Diabetes Type 2 Category: Glucose Homeostasis System, Aliases: Type II Diabetes, T2DM, Diabetes Mellitus Type 2, Adult-onset diabetes, Non-insulin-dependent diabetes (NIDDM), Insulin-resistant diabetes, High blood sugar , Sugar disease Overview: Diabetes Mellitus as a System-Level Failure of Glucose Homeostasis Glucose control is a whole-body feedback system Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control...",
+        "followup_suggestions": [
+          "How serious is Diabetes Type 2?",
+          "How long before I improve?",
+          "When should I book a consultation?"
+        ]
+      }
+    },
+    {
+      "user": "Why are my hands and feet feeling numb sometimes?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "You asked why [Cold hands and feet](/symptoms/sym_cold_hands_and_feet) is linked with [Diabetes Type 2](/health-issues/dis_diabetes_type_2).\n\nCold Hands and Feet (Peripheral Cold Sensation) Cold hands and feet in Type 2 Diabetes Mellitus (T2DM) are primarily linked to peripheral vascular dysfunction and diabetic neuropathy , both driven by chronic hyperglycemia. Long-standing elevated blood glucose damages endothelial cells lining small blood vessels, leading to diabetic microangiopathy and reduced nitric oxide–mediated vasodilation[1]. As a result, blood flow to distal extremities (hands, feet, toes, fingers) becomes impaired, especially in cold environments. Reduced perfusion limits heat delivery to the skin, producing a persistent cold sensation even when ambient temperature is normal[1][2]. In parallel, diabetic peripheral neuropathy alters autonomic and sensory nerve function. Damage to small unmyelinated fibers disrupts normal thermoregulation and vasomotor control, causing inappropriate vasoconstriction in the extremities[2][3]. Patients may perceive coldness, numbness, or tingling despite objectively normal skin temperature. Advanced glycation end products (AGEs) and oxidative stress further injure both nerves and microvasculature, amplifying these symptoms[3][4]. Insulin resistance also contributes indirectly. In T2DM, impaired insulin signaling reduces skeletal muscle glucose uptake and mitochondrial efficiency, lowering local heat production. Combined with poor circulation, this metabolic inefficiency worsens distal cooling[4]. Over time, these mechanisms increase the risk of peripheral arterial disease (PAD) , where atherosclerotic narrowing of larger vessels further restricts blood flow to the legs and feet, intensifying coldness and increasing the risk of ulcers and delayed wound healing[5]. Key points: Cold hands and feet in T2DM result from impaired microvascular blood flow and autonomic neuropathy[1][2]. Chronic hyperglycemia causes endothelial dysfunction, AGEs, and oxidative stress, reducing heat delivery to extremities[3][4]. Neuropathy alters temperature perception and vasomotor control, while insulin resistance and PAD further exacerbate distal cold sensations[4][5].\n\nSource: [Cold hands and feet](/symptoms/sym_cold_hands_and_feet), [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Is it dangerous if my blood sugar goes high for a few hours?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "How long will it take before I start feeling better if I follow these recommendations?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "For **Diabetes Type 2**, improvement is usually gradual over days to weeks when recommendations are followed consistently. If symptoms worsen, persist, or new warning signs appear, please seek medical care.",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Can type 2 diabetes be completely cured?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "About Diabetes Type 2:\n\nBlood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nSource: [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Why do I feel tired all the time even if I sleep properly?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Clinical recap for Diabetes Type 2: • Condition profile: [View in Library](/health-issues/dis_diabetes_type_2) About: Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. From documentation: [25] At the same time, it is important to be intellectually honest about causality: a Mendelian randomization study (a genetic approach that helps test causal direction) reported no evidence that hypothyroidism causally increases the risk of type 2 diabetes , even while identifying relationships with other diabetes outcomes/microvascular endpoints in that analysis. [28] NORMAL GLUCOSE HOMEOSTASIS (works well) Meal (carbs)...",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "What happens inside my body when my blood sugar increases?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here is a detailed overview of Diabetes Type 2. Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. Health Disease: Diabetes Type 2 Category: Glucose Homeostasis System, Aliases: Type II Diabetes, T2DM, Diabetes Mellitus Type 2, Adult-onset diabetes, Non-insulin-dependent diabetes (NIDDM), Insulin-resistant diabetes, High blood sugar , Sugar disease Overview: Diabetes Mellitus as a System-Level Failure of Glucose Homeostasis Glucose control is a whole-body feedback system Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network...",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "If I control my diet, will I still need medication?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "For **Diabetes Type 2**, diet control can significantly improve blood sugar and may reduce medication needs for some people, but it does not mean medication can be stopped automatically.\n\nUse your sugar readings and doctor follow-up to decide medication changes safely. Do not stop prescribed medicine on your own.\n\n• [Condition profile](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Are my symptoms going to get worse over time?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Symptoms of **Diabetes Type 2** can get worse over time if the condition stays uncontrolled. With consistent diet, medication adherence, sleep, activity, and monitoring, many people stabilize or improve.\n\nIf symptoms suddenly worsen or new warning signs appear, seek medical care promptly.",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "What should I do if I suddenly feel shaky or dizzy?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "What were my symptoms again?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here are the symptoms you confirmed:\n• [Frequent Urination](/symptoms/sym_frequent_urination)\n• [Frequent Thirst](/symptoms/sym_frequent_thirst)\n• [Inflammation](/symptoms/sym_inflammation)\n• [Weight Gain](/symptoms/sym_weight_gainn)\n• [Stress and Anxiety](/symptoms/sym_stress_and_anxiety)\n• [Slow Healing of Wounds](/symptoms/sym_slow_healing_of_wounds)\n• [High Blood Pressure](/symptoms/sym_high_blood_pressure)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Can you summarize my condition in simple words?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "About Diabetes Type 2:\n\nBlood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nSource: [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Which product helps the numbness most?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "There are multiple products that can help with **Neuropathy**. Which one do you mean?\n\n• [Inflammation Away](/products/prod_inflammation_away) — dose: 2-4 capsules 2-3 times daily\n• [Arterial Venous Support Capsules](/products/prod_arterial_venous_support_capsules) — dose:  2-4 capsules 2-3 times daily\n• [Diuretic](/products/prod_diuretic_now) — dose: 2-4 capsules 2-3 times daily\n• [Pain Relief Oil](/products/prod_pain_relief_oil) — dose: 2-4 drops on the damaged area\n• [Coconut Oil](/products/prod_coconut_oil) — dose: 2-4 drops on the damaged area\n\nAsk by product name, or click one above.",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "How does the main product work inside my body?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "You asked how [Blood Sugar Balance](/products/prod_blood_sugar_balance) helps in [Diabetes Type 2](/health-issues/dis_diabetes_type_2). Blood Sugar Balance is a targeted, plant-based and micronutrient-supported formula designed to promote healthier glucose regulation in people with type 2 diabetes or prediabetes. Type 2 diabetes develops when the body becomes resistant to insulin and, over time, the pancreas struggles to produce enough insulin to keep blood sugar in range. Blood Sugar Balance is built to support the key systems involved in glycemic control—helping the body use glucose more efficiently after meals, stabilize fasting glucose patterns, and reduce the metabolic “strain” that drives long-term elevation. The product works through multiple complementary pathways rather than relying on a single mechanism. Several ingredients are selected to support insulin signaling and glucose uptake in muscle and adipose tissue (helping glucose move into cells via pathways that influence GLUT4 activity), while others focus on reducing excess hepatic glucose output (one of the main contributors to high fasting sugars). In addition, components that slow carbohydrate breakdown or absorption can help blunt sharp post-meal spikes, supporting smoother day-to-day glucose patterns. Blood Sugar Balance also emphasizes cellular and metabolic support that matters in chronic dysglycemia. Oxidative stress and low-grade inflammation are strongly linked to worsening insulin resistance and β-cell stress, so antioxidant and micronutrient support is included to improve the metabolic environment in which insulin works. By combining botanicals traditionally used for glucose support with evidence-backed micronutrients, the formula is positioned as a comprehensive daily approach for better glucose stability and improved insulin responsiveness. Important note: while Blood Sugar Balance may support blood sugar management , it should not be described as a product that “cures” diabetes. Type 2 diabetes can often be put into remission for some people through sustained lifestyle changes and, when appropriate, medication under medical supervision—but supplements are best framed as...",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "Can I take this product with food?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "What time of day should I take it?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "What side effects should I watch for?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "How many days should I continue this routine?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "What happens if I miss one dose?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "Which remedy is best for daily use?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "I couldn’t find that remedy in the database. Please provide the exact name.",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "Can you explain the remedy step by step?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Clinical recap for Diabetes Type 2:\n\n• Condition profile: [View in Library](/health-issues/dis_diabetes_type_2)\nAbout: Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nFrom documentation: When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\nSuggested products: Blood Sugar Balance",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "What foods should I strictly avoid?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here are food recommendations for Diabetes Type 2: Foods to limit / avoid: • [Fast Food](/foods/food_fast_food) — Fast food is harmful in type 2 diabetes because it usually contains refined carbohydrates, unhealthy fats, high salt, and added sugars. These ingredients cause blood sugar spikes, promote obesity, and worsen insulin sensitivity, making diabetes management more difficult over time. • [Banana](/foods/food_banana) — Banana should be limited in type 2 diabetes because it contains high natural sugars and carbohydrates that can raise blood glucose levels, especially when fully ripe. While it has nutritional benefits, eating large portions or very ripe bananas can lead to poor blood sugar control. • [Mango](/foods/food_mango) — Mango is best consumed cautiously in type 2 diabetes because it has high natural sugar content and can quickly increase blood glucose levels if eaten in large amounts. Frequent or excessive intake may worsen glycemic control and contribute to weight gain. • [Flavored Yogurt](/foods/food_flavored_yogurt) — Flavored yogurt should be avoided because most commercial varieties contain high amounts of added sugar and artificial flavorings that cause rapid blood sugar spikes. These added sugars increase calorie intake and can worsen insulin resistance and diabetes control. • [Beer](/foods/food_beer) — Beer should be avoided or strictly limited because alcohol interferes with blood sugar regulation and can cause unpredictable glucose fluctuations. It also adds extra calories, promotes weight gain, and increases the risk of liver and cardiovascular complications associated with diabetes. • [Sweet Wines](/foods/food_sweet_wines) — Sweet wines are particularly harmful in type 2 diabetes because they contain both alcohol and high sugar levels, leading to rapid blood sugar spikes and poor glucose control. Regular consumption increases calorie intake, worsens insulin resistance, and raises the risk of diabetes-related complications. • [Sugar](/foods/food_sugar) — Sugar should be avoided in type 2 diabetes because it is rapidly absorbed into the bloodstream...",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "What foods should I include daily?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Here are food recommendations for Diabetes Type 2: Foods to add / include: • [Walnuts](/foods/food_walnuts) — Walnuts can help in managing type 2 diabetes by improving blood sugar control and supporting overall metabolic health. They are rich in healthy fats, especially omega-3 fatty acids, along with fiber and antioxidants, which help reduce inflammation and improve insulin sensitivity. Unlike refined carbohydrates, walnuts have a low glycemic impact, meaning they do not cause sharp spikes in blood glucose levels. Regular, moderate consumption of walnuts has been associated with better cholesterol levels and improved heart health, which is especially important for people with type 2 diabetes, as they are at higher risk of cardiovascular disease. • [Chia Seeds](/foods/food_chia_seeds) — Chia seeds can help manage type 2 diabetes by supporting better blood sugar control and improving insulin sensitivity. They are extremely high in soluble fiber, which slows down the digestion and absorption of carbohydrates, helping prevent sudden spikes in blood glucose levels after meals. When soaked, chia seeds form a gel-like substance that further moderates sugar release into the bloodstream. In addition, their omega-3 fatty acids and antioxidants help reduce inflammation, a key factor linked to insulin resistance, making chia seeds a beneficial food for people with type 2 diabetes when consumed regularly in moderate amounts. • [lentils](/foods/food_lentils) — Lentils help in managing type 2 diabetes by providing a steady and controlled release of energy due to their low glycemic index. They are rich in dietary fiber, especially soluble fiber, which slows down the digestion and absorption of carbohydrates, preventing sudden spikes in blood sugar levels. Lentils also contain plant-based protein that improves insulin sensitivity and helps keep you full for longer, reducing overeating. Additionally, their magnesium and antioxidant content supports better glucose metabolism and overall blood sugar control when consumed regularly as part...",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "Can I eat fruit if I have diabetes type 2?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Food guidance for Diabetes Type 2: Foods to add / include: • [Walnuts](/foods/food_walnuts) — Walnuts can help in managing type 2 diabetes by improving blood sugar control and supporting overall metabolic health. They are rich in healthy fats, especially omega-3 fatty acids, along with fiber and antioxidants, which help reduce inflammation and improve insulin sensitivity. Unlike refined carbohydrates, walnuts have a low glycemic impact, meaning they do not cause sharp spikes in blood glucose levels. Regular, moderate consumption of walnuts has been associated with better cholesterol levels and improved heart health, which is especially important for people with type 2 diabetes, as they are at higher risk of cardiovascular disease. • [Chia Seeds](/foods/food_chia_seeds) — Chia seeds can help manage type 2 diabetes by supporting better blood sugar control and improving insulin sensitivity. They are extremely high in soluble fiber, which slows down the digestion and absorption of carbohydrates, helping prevent sudden spikes in blood glucose levels after meals. When soaked, chia seeds form a gel-like substance that further moderates sugar release into the bloodstream. In addition, their omega-3 fatty acids and antioxidants help reduce inflammation, a key factor linked to insulin resistance, making chia seeds a beneficial food for people with type 2 diabetes when consumed regularly in moderate amounts. • [lentils](/foods/food_lentils) — Lentils help in managing type 2 diabetes by providing a steady and controlled release of energy due to their low glycemic index. They are rich in dietary fiber, especially soluble fiber, which slows down the digestion and absorption of carbohydrates, preventing sudden spikes in blood sugar levels. Lentils also contain plant-based protein that improves insulin sensitivity and helps keep you full for longer, reducing overeating. Additionally, their magnesium and antioxidant content supports better glucose metabolism and overall blood sugar control when consumed regularly as part of a...",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "Can stress make this condition worse?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "About [Stress and Anxiety](/symptoms/sym_stress_and_anxiety) and [Diabetes Type 2](/health-issues/dis_diabetes_type_2):\n\nStress and Anxiety Diabetes significantly affects mental health. Chronic hyperglycemia and metabolic dysfunction can dysregulate the hypothalamic-pituitary-adrenal (HPA) axis, increasing cortisol and catecholamines, and heighten stress responses [6] [7] . T2D patients have roughly double the odds of depression or anxiety as non-diabetics [7] . Shared mechanisms include inflammation and neuroendocrine changes: one review notes that T2D “contributes to anxiety and depression through chronic low-grade inflammation, insulin resistance, gut microbiota imbalance, and hyperactivation of the HPA axis” [6] . High cortisol from stress, in turn, worsens insulin resistance and can acutely raise blood glucose. Moreover, the daily stress of managing a chronic illness plus potential medication effects (e.g. hypoglycemia fears) feed into anxiety. Clinically, this bidirectional link means T2D patients often require psychosocial support. Key points: Diabetes and stress/anxiety are bidirectionally linked. Chronic inflammation and HPA-axis overactivity in T2D predispose to anxiety/depression [6] , and chronic stress elevates cortisol/glucose, worsening diabetes control [7] .\n\nSource: [Stress and Anxiety](/symptoms/sym_stress_and_anxiety), [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "Can sleep quality affect my sugar levels?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "I couldn’t find that remedy in the database. Please provide the exact name.",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "Should I start walking daily?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "I can help, but I need one specific target.\nPlease ask about your condition, a symptom, a product, or a remedy.\n\nTry one of these:\n• Why is \"Stress and Anxiety\" happening?\n• How does \"Blood Sugar Balance\" help?",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "How soon should I book a doctor consultation?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "Is this an emergency right now?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "user": "What are the red flags for this condition?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    }
+  ],
+  "followup_results": [
+    {
+      "index": 1,
+      "question": "Why do I have type 2 diabetes? Did I do something wrong?",
+      "status": 200,
+      "message": "You asked for the deeper reasons behind Diabetes Type 2. Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. Health Disease: Diabetes Type 2 Category: Glucose Homeostasis System, Aliases: Type II Diabetes, T2DM, Diabetes Mellitus Type 2, Adult-onset diabetes, Non-insulin-dependent diabetes (NIDDM), Insulin-resistant diabetes, High blood sugar , Sugar disease Overview: Diabetes Mellitus as a System-Level Failure of Glucose Homeostasis Glucose control is a whole-body feedback system Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control...",
+      "mode": "normal",
+      "followup_suggestions": [
+        "How serious is Diabetes Type 2?",
+        "How long before I improve?",
+        "When should I book a consultation?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "You asked for the deeper reasons behind Diabetes Type 2. Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. Health Disease: Diabetes Type 2 Category: Glucose Homeostasis System, Aliases: Type II Diabetes, T2DM, Diabetes Mellitus Type 2, Adult-onset diabetes, Non-insulin-dependent diabetes (NIDDM), Insulin-resistant diabetes, High blood sugar , Sugar disease Overview: Diabetes Mellitus as a System-Level Failure of Glucose Homeostasis Glucose control is a whole-body feedback system Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control...",
+        "followup_suggestions": [
+          "How serious is Diabetes Type 2?",
+          "How long before I improve?",
+          "When should I book a consultation?"
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "question": "Why are my hands and feet feeling numb sometimes?",
+      "status": 200,
+      "message": "You asked why [Cold hands and feet](/symptoms/sym_cold_hands_and_feet) is linked with [Diabetes Type 2](/health-issues/dis_diabetes_type_2).\n\nCold Hands and Feet (Peripheral Cold Sensation) Cold hands and feet in Type 2 Diabetes Mellitus (T2DM) are primarily linked to peripheral vascular dysfunction and diabetic neuropathy , both driven by chronic hyperglycemia. Long-standing elevated blood glucose damages endothelial cells lining small blood vessels, leading to diabetic microangiopathy and reduced nitric oxide–mediated vasodilation[1]. As a result, blood flow to distal extremities (hands, feet, toes, fingers) becomes impaired, especially in cold environments. Reduced perfusion limits heat delivery to the skin, producing a persistent cold sensation even when ambient temperature is normal[1][2]. In parallel, diabetic peripheral neuropathy alters autonomic and sensory nerve function. Damage to small unmyelinated fibers disrupts normal thermoregulation and vasomotor control, causing inappropriate vasoconstriction in the extremities[2][3]. Patients may perceive coldness, numbness, or tingling despite objectively normal skin temperature. Advanced glycation end products (AGEs) and oxidative stress further injure both nerves and microvasculature, amplifying these symptoms[3][4]. Insulin resistance also contributes indirectly. In T2DM, impaired insulin signaling reduces skeletal muscle glucose uptake and mitochondrial efficiency, lowering local heat production. Combined with poor circulation, this metabolic inefficiency worsens distal cooling[4]. Over time, these mechanisms increase the risk of peripheral arterial disease (PAD) , where atherosclerotic narrowing of larger vessels further restricts blood flow to the legs and feet, intensifying coldness and increasing the risk of ulcers and delayed wound healing[5]. Key points: Cold hands and feet in T2DM result from impaired microvascular blood flow and autonomic neuropathy[1][2]. Chronic hyperglycemia causes endothelial dysfunction, AGEs, and oxidative stress, reducing heat delivery to extremities[3][4]. Neuropathy alters temperature perception and vasomotor control, while insulin resistance and PAD further exacerbate distal cold sensations[4][5].\n\nSource: [Cold hands and feet](/symptoms/sym_cold_hands_and_feet), [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "You asked why [Cold hands and feet](/symptoms/sym_cold_hands_and_feet) is linked with [Diabetes Type 2](/health-issues/dis_diabetes_type_2).\n\nCold Hands and Feet (Peripheral Cold Sensation) Cold hands and feet in Type 2 Diabetes Mellitus (T2DM) are primarily linked to peripheral vascular dysfunction and diabetic neuropathy , both driven by chronic hyperglycemia. Long-standing elevated blood glucose damages endothelial cells lining small blood vessels, leading to diabetic microangiopathy and reduced nitric oxide–mediated vasodilation[1]. As a result, blood flow to distal extremities (hands, feet, toes, fingers) becomes impaired, especially in cold environments. Reduced perfusion limits heat delivery to the skin, producing a persistent cold sensation even when ambient temperature is normal[1][2]. In parallel, diabetic peripheral neuropathy alters autonomic and sensory nerve function. Damage to small unmyelinated fibers disrupts normal thermoregulation and vasomotor control, causing inappropriate vasoconstriction in the extremities[2][3]. Patients may perceive coldness, numbness, or tingling despite objectively normal skin temperature. Advanced glycation end products (AGEs) and oxidative stress further injure both nerves and microvasculature, amplifying these symptoms[3][4]. Insulin resistance also contributes indirectly. In T2DM, impaired insulin signaling reduces skeletal muscle glucose uptake and mitochondrial efficiency, lowering local heat production. Combined with poor circulation, this metabolic inefficiency worsens distal cooling[4]. Over time, these mechanisms increase the risk of peripheral arterial disease (PAD) , where atherosclerotic narrowing of larger vessels further restricts blood flow to the legs and feet, intensifying coldness and increasing the risk of ulcers and delayed wound healing[5]. Key points: Cold hands and feet in T2DM result from impaired microvascular blood flow and autonomic neuropathy[1][2]. Chronic hyperglycemia causes endothelial dysfunction, AGEs, and oxidative stress, reducing heat delivery to extremities[3][4]. Neuropathy alters temperature perception and vasomotor control, while insulin resistance and PAD further exacerbate distal cold sensations[4][5].\n\nSource: [Cold hands and feet](/symptoms/sym_cold_hands_and_feet), [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "question": "Is it dangerous if my blood sugar goes high for a few hours?",
+      "status": 200,
+      "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 4,
+      "question": "How long will it take before I start feeling better if I follow these recommendations?",
+      "status": 200,
+      "message": "For **Diabetes Type 2**, improvement is usually gradual over days to weeks when recommendations are followed consistently. If symptoms worsen, persist, or new warning signs appear, please seek medical care.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "For **Diabetes Type 2**, improvement is usually gradual over days to weeks when recommendations are followed consistently. If symptoms worsen, persist, or new warning signs appear, please seek medical care.",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 5,
+      "question": "Can type 2 diabetes be completely cured?",
+      "status": 200,
+      "message": "About Diabetes Type 2:\n\nBlood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nSource: [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "About Diabetes Type 2:\n\nBlood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nSource: [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 6,
+      "question": "Why do I feel tired all the time even if I sleep properly?",
+      "status": 200,
+      "message": "Clinical recap for Diabetes Type 2: • Condition profile: [View in Library](/health-issues/dis_diabetes_type_2) About: Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. From documentation: [25] At the same time, it is important to be intellectually honest about causality: a Mendelian randomization study (a genetic approach that helps test causal direction) reported no evidence that hypothyroidism causally increases the risk of type 2 diabetes , even while identifying relationships with other diabetes outcomes/microvascular endpoints in that analysis. [28] NORMAL GLUCOSE HOMEOSTASIS (works well) Meal (carbs)...",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Clinical recap for Diabetes Type 2: • Condition profile: [View in Library](/health-issues/dis_diabetes_type_2) About: Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. From documentation: [25] At the same time, it is important to be intellectually honest about causality: a Mendelian randomization study (a genetic approach that helps test causal direction) reported no evidence that hypothyroidism causally increases the risk of type 2 diabetes , even while identifying relationships with other diabetes outcomes/microvascular endpoints in that analysis. [28] NORMAL GLUCOSE HOMEOSTASIS (works well) Meal (carbs)...",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 7,
+      "question": "What happens inside my body when my blood sugar increases?",
+      "status": 200,
+      "message": "Here is a detailed overview of Diabetes Type 2. Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. Health Disease: Diabetes Type 2 Category: Glucose Homeostasis System, Aliases: Type II Diabetes, T2DM, Diabetes Mellitus Type 2, Adult-onset diabetes, Non-insulin-dependent diabetes (NIDDM), Insulin-resistant diabetes, High blood sugar , Sugar disease Overview: Diabetes Mellitus as a System-Level Failure of Glucose Homeostasis Glucose control is a whole-body feedback system Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network...",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here is a detailed overview of Diabetes Type 2. Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. Health Disease: Diabetes Type 2 Category: Glucose Homeostasis System, Aliases: Type II Diabetes, T2DM, Diabetes Mellitus Type 2, Adult-onset diabetes, Non-insulin-dependent diabetes (NIDDM), Insulin-resistant diabetes, High blood sugar , Sugar disease Overview: Diabetes Mellitus as a System-Level Failure of Glucose Homeostasis Glucose control is a whole-body feedback system Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network...",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 8,
+      "question": "If I control my diet, will I still need medication?",
+      "status": 200,
+      "message": "For **Diabetes Type 2**, diet control can significantly improve blood sugar and may reduce medication needs for some people, but it does not mean medication can be stopped automatically.\n\nUse your sugar readings and doctor follow-up to decide medication changes safely. Do not stop prescribed medicine on your own.\n\n• [Condition profile](/health-issues/dis_diabetes_type_2)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "For **Diabetes Type 2**, diet control can significantly improve blood sugar and may reduce medication needs for some people, but it does not mean medication can be stopped automatically.\n\nUse your sugar readings and doctor follow-up to decide medication changes safely. Do not stop prescribed medicine on your own.\n\n• [Condition profile](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 9,
+      "question": "Are my symptoms going to get worse over time?",
+      "status": 200,
+      "message": "Symptoms of **Diabetes Type 2** can get worse over time if the condition stays uncontrolled. With consistent diet, medication adherence, sleep, activity, and monitoring, many people stabilize or improve.\n\nIf symptoms suddenly worsen or new warning signs appear, seek medical care promptly.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Symptoms of **Diabetes Type 2** can get worse over time if the condition stays uncontrolled. With consistent diet, medication adherence, sleep, activity, and monitoring, many people stabilize or improve.\n\nIf symptoms suddenly worsen or new warning signs appear, seek medical care promptly.",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 10,
+      "question": "What should I do if I suddenly feel shaky or dizzy?",
+      "status": 200,
+      "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 11,
+      "question": "What were my symptoms again?",
+      "status": 200,
+      "message": "Here are the symptoms you confirmed:\n• [Frequent Urination](/symptoms/sym_frequent_urination)\n• [Frequent Thirst](/symptoms/sym_frequent_thirst)\n• [Inflammation](/symptoms/sym_inflammation)\n• [Weight Gain](/symptoms/sym_weight_gainn)\n• [Stress and Anxiety](/symptoms/sym_stress_and_anxiety)\n• [Slow Healing of Wounds](/symptoms/sym_slow_healing_of_wounds)\n• [High Blood Pressure](/symptoms/sym_high_blood_pressure)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here are the symptoms you confirmed:\n• [Frequent Urination](/symptoms/sym_frequent_urination)\n• [Frequent Thirst](/symptoms/sym_frequent_thirst)\n• [Inflammation](/symptoms/sym_inflammation)\n• [Weight Gain](/symptoms/sym_weight_gainn)\n• [Stress and Anxiety](/symptoms/sym_stress_and_anxiety)\n• [Slow Healing of Wounds](/symptoms/sym_slow_healing_of_wounds)\n• [High Blood Pressure](/symptoms/sym_high_blood_pressure)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 12,
+      "question": "Can you summarize my condition in simple words?",
+      "status": 200,
+      "message": "About Diabetes Type 2:\n\nBlood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nSource: [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "About Diabetes Type 2:\n\nBlood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nSource: [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 13,
+      "question": "Which product helps the numbness most?",
+      "status": 200,
+      "message": "There are multiple products that can help with **Neuropathy**. Which one do you mean?\n\n• [Inflammation Away](/products/prod_inflammation_away) — dose: 2-4 capsules 2-3 times daily\n• [Arterial Venous Support Capsules](/products/prod_arterial_venous_support_capsules) — dose:  2-4 capsules 2-3 times daily\n• [Diuretic](/products/prod_diuretic_now) — dose: 2-4 capsules 2-3 times daily\n• [Pain Relief Oil](/products/prod_pain_relief_oil) — dose: 2-4 drops on the damaged area\n• [Coconut Oil](/products/prod_coconut_oil) — dose: 2-4 drops on the damaged area\n\nAsk by product name, or click one above.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "There are multiple products that can help with **Neuropathy**. Which one do you mean?\n\n• [Inflammation Away](/products/prod_inflammation_away) — dose: 2-4 capsules 2-3 times daily\n• [Arterial Venous Support Capsules](/products/prod_arterial_venous_support_capsules) — dose:  2-4 capsules 2-3 times daily\n• [Diuretic](/products/prod_diuretic_now) — dose: 2-4 capsules 2-3 times daily\n• [Pain Relief Oil](/products/prod_pain_relief_oil) — dose: 2-4 drops on the damaged area\n• [Coconut Oil](/products/prod_coconut_oil) — dose: 2-4 drops on the damaged area\n\nAsk by product name, or click one above.",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?"
+        ]
+      }
+    },
+    {
+      "index": 14,
+      "question": "How does the main product work inside my body?",
+      "status": 200,
+      "message": "You asked how [Blood Sugar Balance](/products/prod_blood_sugar_balance) helps in [Diabetes Type 2](/health-issues/dis_diabetes_type_2). Blood Sugar Balance is a targeted, plant-based and micronutrient-supported formula designed to promote healthier glucose regulation in people with type 2 diabetes or prediabetes. Type 2 diabetes develops when the body becomes resistant to insulin and, over time, the pancreas struggles to produce enough insulin to keep blood sugar in range. Blood Sugar Balance is built to support the key systems involved in glycemic control—helping the body use glucose more efficiently after meals, stabilize fasting glucose patterns, and reduce the metabolic “strain” that drives long-term elevation. The product works through multiple complementary pathways rather than relying on a single mechanism. Several ingredients are selected to support insulin signaling and glucose uptake in muscle and adipose tissue (helping glucose move into cells via pathways that influence GLUT4 activity), while others focus on reducing excess hepatic glucose output (one of the main contributors to high fasting sugars). In addition, components that slow carbohydrate breakdown or absorption can help blunt sharp post-meal spikes, supporting smoother day-to-day glucose patterns. Blood Sugar Balance also emphasizes cellular and metabolic support that matters in chronic dysglycemia. Oxidative stress and low-grade inflammation are strongly linked to worsening insulin resistance and β-cell stress, so antioxidant and micronutrient support is included to improve the metabolic environment in which insulin works. By combining botanicals traditionally used for glucose support with evidence-backed micronutrients, the formula is positioned as a comprehensive daily approach for better glucose stability and improved insulin responsiveness. Important note: while Blood Sugar Balance may support blood sugar management , it should not be described as a product that “cures” diabetes. Type 2 diabetes can often be put into remission for some people through sustained lifestyle changes and, when appropriate, medication under medical supervision—but supplements are best framed as...",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "You asked how [Blood Sugar Balance](/products/prod_blood_sugar_balance) helps in [Diabetes Type 2](/health-issues/dis_diabetes_type_2). Blood Sugar Balance is a targeted, plant-based and micronutrient-supported formula designed to promote healthier glucose regulation in people with type 2 diabetes or prediabetes. Type 2 diabetes develops when the body becomes resistant to insulin and, over time, the pancreas struggles to produce enough insulin to keep blood sugar in range. Blood Sugar Balance is built to support the key systems involved in glycemic control—helping the body use glucose more efficiently after meals, stabilize fasting glucose patterns, and reduce the metabolic “strain” that drives long-term elevation. The product works through multiple complementary pathways rather than relying on a single mechanism. Several ingredients are selected to support insulin signaling and glucose uptake in muscle and adipose tissue (helping glucose move into cells via pathways that influence GLUT4 activity), while others focus on reducing excess hepatic glucose output (one of the main contributors to high fasting sugars). In addition, components that slow carbohydrate breakdown or absorption can help blunt sharp post-meal spikes, supporting smoother day-to-day glucose patterns. Blood Sugar Balance also emphasizes cellular and metabolic support that matters in chronic dysglycemia. Oxidative stress and low-grade inflammation are strongly linked to worsening insulin resistance and β-cell stress, so antioxidant and micronutrient support is included to improve the metabolic environment in which insulin works. By combining botanicals traditionally used for glucose support with evidence-backed micronutrients, the formula is positioned as a comprehensive daily approach for better glucose stability and improved insulin responsiveness. Important note: while Blood Sugar Balance may support blood sugar management , it should not be described as a product that “cures” diabetes. Type 2 diabetes can often be put into remission for some people through sustained lifestyle changes and, when appropriate, medication under medical supervision—but supplements are best framed as...",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 15,
+      "question": "Can I take this product with food?",
+      "status": 200,
+      "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 16,
+      "question": "What time of day should I take it?",
+      "status": 200,
+      "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 17,
+      "question": "What side effects should I watch for?",
+      "status": 200,
+      "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 18,
+      "question": "How many days should I continue this routine?",
+      "status": 200,
+      "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 19,
+      "question": "What happens if I miss one dose?",
+      "status": 200,
+      "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here are the details for [Blood Sugar Balance](/products/prod_blood_sugar_balance):\n**Dosage:** 1-2 caps 3 times a day\n**Dosage context:** for symptom **Neuropathy**\n**Duration:** consult a doctor after 4 days of use\n**Warnings:** Keep out from the reach of children.\nSource: [Blood Sugar Balance](/products/prod_blood_sugar_balance)",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 20,
+      "question": "Which remedy is best for daily use?",
+      "status": 200,
+      "message": "I couldn’t find that remedy in the database. Please provide the exact name.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "I couldn’t find that remedy in the database. Please provide the exact name.",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 21,
+      "question": "Can you explain the remedy step by step?",
+      "status": 200,
+      "message": "Clinical recap for Diabetes Type 2:\n\n• Condition profile: [View in Library](/health-issues/dis_diabetes_type_2)\nAbout: Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nFrom documentation: When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\nSuggested products: Blood Sugar Balance",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Clinical recap for Diabetes Type 2:\n\n• Condition profile: [View in Library](/health-issues/dis_diabetes_type_2)\nAbout: Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nFrom documentation: When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\nSuggested products: Blood Sugar Balance",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 22,
+      "question": "What foods should I strictly avoid?",
+      "status": 200,
+      "message": "Here are food recommendations for Diabetes Type 2: Foods to limit / avoid: • [Fast Food](/foods/food_fast_food) — Fast food is harmful in type 2 diabetes because it usually contains refined carbohydrates, unhealthy fats, high salt, and added sugars. These ingredients cause blood sugar spikes, promote obesity, and worsen insulin sensitivity, making diabetes management more difficult over time. • [Banana](/foods/food_banana) — Banana should be limited in type 2 diabetes because it contains high natural sugars and carbohydrates that can raise blood glucose levels, especially when fully ripe. While it has nutritional benefits, eating large portions or very ripe bananas can lead to poor blood sugar control. • [Mango](/foods/food_mango) — Mango is best consumed cautiously in type 2 diabetes because it has high natural sugar content and can quickly increase blood glucose levels if eaten in large amounts. Frequent or excessive intake may worsen glycemic control and contribute to weight gain. • [Flavored Yogurt](/foods/food_flavored_yogurt) — Flavored yogurt should be avoided because most commercial varieties contain high amounts of added sugar and artificial flavorings that cause rapid blood sugar spikes. These added sugars increase calorie intake and can worsen insulin resistance and diabetes control. • [Beer](/foods/food_beer) — Beer should be avoided or strictly limited because alcohol interferes with blood sugar regulation and can cause unpredictable glucose fluctuations. It also adds extra calories, promotes weight gain, and increases the risk of liver and cardiovascular complications associated with diabetes. • [Sweet Wines](/foods/food_sweet_wines) — Sweet wines are particularly harmful in type 2 diabetes because they contain both alcohol and high sugar levels, leading to rapid blood sugar spikes and poor glucose control. Regular consumption increases calorie intake, worsens insulin resistance, and raises the risk of diabetes-related complications. • [Sugar](/foods/food_sugar) — Sugar should be avoided in type 2 diabetes because it is rapidly absorbed into the bloodstream...",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here are food recommendations for Diabetes Type 2: Foods to limit / avoid: • [Fast Food](/foods/food_fast_food) — Fast food is harmful in type 2 diabetes because it usually contains refined carbohydrates, unhealthy fats, high salt, and added sugars. These ingredients cause blood sugar spikes, promote obesity, and worsen insulin sensitivity, making diabetes management more difficult over time. • [Banana](/foods/food_banana) — Banana should be limited in type 2 diabetes because it contains high natural sugars and carbohydrates that can raise blood glucose levels, especially when fully ripe. While it has nutritional benefits, eating large portions or very ripe bananas can lead to poor blood sugar control. • [Mango](/foods/food_mango) — Mango is best consumed cautiously in type 2 diabetes because it has high natural sugar content and can quickly increase blood glucose levels if eaten in large amounts. Frequent or excessive intake may worsen glycemic control and contribute to weight gain. • [Flavored Yogurt](/foods/food_flavored_yogurt) — Flavored yogurt should be avoided because most commercial varieties contain high amounts of added sugar and artificial flavorings that cause rapid blood sugar spikes. These added sugars increase calorie intake and can worsen insulin resistance and diabetes control. • [Beer](/foods/food_beer) — Beer should be avoided or strictly limited because alcohol interferes with blood sugar regulation and can cause unpredictable glucose fluctuations. It also adds extra calories, promotes weight gain, and increases the risk of liver and cardiovascular complications associated with diabetes. • [Sweet Wines](/foods/food_sweet_wines) — Sweet wines are particularly harmful in type 2 diabetes because they contain both alcohol and high sugar levels, leading to rapid blood sugar spikes and poor glucose control. Regular consumption increases calorie intake, worsens insulin resistance, and raises the risk of diabetes-related complications. • [Sugar](/foods/food_sugar) — Sugar should be avoided in type 2 diabetes because it is rapidly absorbed into the bloodstream...",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 23,
+      "question": "What foods should I include daily?",
+      "status": 200,
+      "message": "Here are food recommendations for Diabetes Type 2: Foods to add / include: • [Walnuts](/foods/food_walnuts) — Walnuts can help in managing type 2 diabetes by improving blood sugar control and supporting overall metabolic health. They are rich in healthy fats, especially omega-3 fatty acids, along with fiber and antioxidants, which help reduce inflammation and improve insulin sensitivity. Unlike refined carbohydrates, walnuts have a low glycemic impact, meaning they do not cause sharp spikes in blood glucose levels. Regular, moderate consumption of walnuts has been associated with better cholesterol levels and improved heart health, which is especially important for people with type 2 diabetes, as they are at higher risk of cardiovascular disease. • [Chia Seeds](/foods/food_chia_seeds) — Chia seeds can help manage type 2 diabetes by supporting better blood sugar control and improving insulin sensitivity. They are extremely high in soluble fiber, which slows down the digestion and absorption of carbohydrates, helping prevent sudden spikes in blood glucose levels after meals. When soaked, chia seeds form a gel-like substance that further moderates sugar release into the bloodstream. In addition, their omega-3 fatty acids and antioxidants help reduce inflammation, a key factor linked to insulin resistance, making chia seeds a beneficial food for people with type 2 diabetes when consumed regularly in moderate amounts. • [lentils](/foods/food_lentils) — Lentils help in managing type 2 diabetes by providing a steady and controlled release of energy due to their low glycemic index. They are rich in dietary fiber, especially soluble fiber, which slows down the digestion and absorption of carbohydrates, preventing sudden spikes in blood sugar levels. Lentils also contain plant-based protein that improves insulin sensitivity and helps keep you full for longer, reducing overeating. Additionally, their magnesium and antioxidant content supports better glucose metabolism and overall blood sugar control when consumed regularly as part...",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Here are food recommendations for Diabetes Type 2: Foods to add / include: • [Walnuts](/foods/food_walnuts) — Walnuts can help in managing type 2 diabetes by improving blood sugar control and supporting overall metabolic health. They are rich in healthy fats, especially omega-3 fatty acids, along with fiber and antioxidants, which help reduce inflammation and improve insulin sensitivity. Unlike refined carbohydrates, walnuts have a low glycemic impact, meaning they do not cause sharp spikes in blood glucose levels. Regular, moderate consumption of walnuts has been associated with better cholesterol levels and improved heart health, which is especially important for people with type 2 diabetes, as they are at higher risk of cardiovascular disease. • [Chia Seeds](/foods/food_chia_seeds) — Chia seeds can help manage type 2 diabetes by supporting better blood sugar control and improving insulin sensitivity. They are extremely high in soluble fiber, which slows down the digestion and absorption of carbohydrates, helping prevent sudden spikes in blood glucose levels after meals. When soaked, chia seeds form a gel-like substance that further moderates sugar release into the bloodstream. In addition, their omega-3 fatty acids and antioxidants help reduce inflammation, a key factor linked to insulin resistance, making chia seeds a beneficial food for people with type 2 diabetes when consumed regularly in moderate amounts. • [lentils](/foods/food_lentils) — Lentils help in managing type 2 diabetes by providing a steady and controlled release of energy due to their low glycemic index. They are rich in dietary fiber, especially soluble fiber, which slows down the digestion and absorption of carbohydrates, preventing sudden spikes in blood sugar levels. Lentils also contain plant-based protein that improves insulin sensitivity and helps keep you full for longer, reducing overeating. Additionally, their magnesium and antioxidant content supports better glucose metabolism and overall blood sugar control when consumed regularly as part...",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 24,
+      "question": "Can I eat fruit if I have diabetes type 2?",
+      "status": 200,
+      "message": "Food guidance for Diabetes Type 2: Foods to add / include: • [Walnuts](/foods/food_walnuts) — Walnuts can help in managing type 2 diabetes by improving blood sugar control and supporting overall metabolic health. They are rich in healthy fats, especially omega-3 fatty acids, along with fiber and antioxidants, which help reduce inflammation and improve insulin sensitivity. Unlike refined carbohydrates, walnuts have a low glycemic impact, meaning they do not cause sharp spikes in blood glucose levels. Regular, moderate consumption of walnuts has been associated with better cholesterol levels and improved heart health, which is especially important for people with type 2 diabetes, as they are at higher risk of cardiovascular disease. • [Chia Seeds](/foods/food_chia_seeds) — Chia seeds can help manage type 2 diabetes by supporting better blood sugar control and improving insulin sensitivity. They are extremely high in soluble fiber, which slows down the digestion and absorption of carbohydrates, helping prevent sudden spikes in blood glucose levels after meals. When soaked, chia seeds form a gel-like substance that further moderates sugar release into the bloodstream. In addition, their omega-3 fatty acids and antioxidants help reduce inflammation, a key factor linked to insulin resistance, making chia seeds a beneficial food for people with type 2 diabetes when consumed regularly in moderate amounts. • [lentils](/foods/food_lentils) — Lentils help in managing type 2 diabetes by providing a steady and controlled release of energy due to their low glycemic index. They are rich in dietary fiber, especially soluble fiber, which slows down the digestion and absorption of carbohydrates, preventing sudden spikes in blood sugar levels. Lentils also contain plant-based protein that improves insulin sensitivity and helps keep you full for longer, reducing overeating. Additionally, their magnesium and antioxidant content supports better glucose metabolism and overall blood sugar control when consumed regularly as part of a...",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Neuropathy\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Food guidance for Diabetes Type 2: Foods to add / include: • [Walnuts](/foods/food_walnuts) — Walnuts can help in managing type 2 diabetes by improving blood sugar control and supporting overall metabolic health. They are rich in healthy fats, especially omega-3 fatty acids, along with fiber and antioxidants, which help reduce inflammation and improve insulin sensitivity. Unlike refined carbohydrates, walnuts have a low glycemic impact, meaning they do not cause sharp spikes in blood glucose levels. Regular, moderate consumption of walnuts has been associated with better cholesterol levels and improved heart health, which is especially important for people with type 2 diabetes, as they are at higher risk of cardiovascular disease. • [Chia Seeds](/foods/food_chia_seeds) — Chia seeds can help manage type 2 diabetes by supporting better blood sugar control and improving insulin sensitivity. They are extremely high in soluble fiber, which slows down the digestion and absorption of carbohydrates, helping prevent sudden spikes in blood glucose levels after meals. When soaked, chia seeds form a gel-like substance that further moderates sugar release into the bloodstream. In addition, their omega-3 fatty acids and antioxidants help reduce inflammation, a key factor linked to insulin resistance, making chia seeds a beneficial food for people with type 2 diabetes when consumed regularly in moderate amounts. • [lentils](/foods/food_lentils) — Lentils help in managing type 2 diabetes by providing a steady and controlled release of energy due to their low glycemic index. They are rich in dietary fiber, especially soluble fiber, which slows down the digestion and absorption of carbohydrates, preventing sudden spikes in blood sugar levels. Lentils also contain plant-based protein that improves insulin sensitivity and helps keep you full for longer, reducing overeating. Additionally, their magnesium and antioxidant content supports better glucose metabolism and overall blood sugar control when consumed regularly as part of a...",
+        "followup_suggestions": [
+          "Why is \"Neuropathy\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 25,
+      "question": "Can stress make this condition worse?",
+      "status": 200,
+      "message": "About [Stress and Anxiety](/symptoms/sym_stress_and_anxiety) and [Diabetes Type 2](/health-issues/dis_diabetes_type_2):\n\nStress and Anxiety Diabetes significantly affects mental health. Chronic hyperglycemia and metabolic dysfunction can dysregulate the hypothalamic-pituitary-adrenal (HPA) axis, increasing cortisol and catecholamines, and heighten stress responses [6] [7] . T2D patients have roughly double the odds of depression or anxiety as non-diabetics [7] . Shared mechanisms include inflammation and neuroendocrine changes: one review notes that T2D “contributes to anxiety and depression through chronic low-grade inflammation, insulin resistance, gut microbiota imbalance, and hyperactivation of the HPA axis” [6] . High cortisol from stress, in turn, worsens insulin resistance and can acutely raise blood glucose. Moreover, the daily stress of managing a chronic illness plus potential medication effects (e.g. hypoglycemia fears) feed into anxiety. Clinically, this bidirectional link means T2D patients often require psychosocial support. Key points: Diabetes and stress/anxiety are bidirectionally linked. Chronic inflammation and HPA-axis overactivity in T2D predispose to anxiety/depression [6] , and chronic stress elevates cortisol/glucose, worsening diabetes control [7] .\n\nSource: [Stress and Anxiety](/symptoms/sym_stress_and_anxiety), [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Stress and Anxiety\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "About [Stress and Anxiety](/symptoms/sym_stress_and_anxiety) and [Diabetes Type 2](/health-issues/dis_diabetes_type_2):\n\nStress and Anxiety Diabetes significantly affects mental health. Chronic hyperglycemia and metabolic dysfunction can dysregulate the hypothalamic-pituitary-adrenal (HPA) axis, increasing cortisol and catecholamines, and heighten stress responses [6] [7] . T2D patients have roughly double the odds of depression or anxiety as non-diabetics [7] . Shared mechanisms include inflammation and neuroendocrine changes: one review notes that T2D “contributes to anxiety and depression through chronic low-grade inflammation, insulin resistance, gut microbiota imbalance, and hyperactivation of the HPA axis” [6] . High cortisol from stress, in turn, worsens insulin resistance and can acutely raise blood glucose. Moreover, the daily stress of managing a chronic illness plus potential medication effects (e.g. hypoglycemia fears) feed into anxiety. Clinically, this bidirectional link means T2D patients often require psychosocial support. Key points: Diabetes and stress/anxiety are bidirectionally linked. Chronic inflammation and HPA-axis overactivity in T2D predispose to anxiety/depression [6] , and chronic stress elevates cortisol/glucose, worsening diabetes control [7] .\n\nSource: [Stress and Anxiety](/symptoms/sym_stress_and_anxiety), [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 26,
+      "question": "Can sleep quality affect my sugar levels?",
+      "status": 200,
+      "message": "I couldn’t find that remedy in the database. Please provide the exact name.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Stress and Anxiety\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "I couldn’t find that remedy in the database. Please provide the exact name.",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 27,
+      "question": "Should I start walking daily?",
+      "status": 200,
+      "message": "I can help, but I need one specific target.\nPlease ask about your condition, a symptom, a product, or a remedy.\n\nTry one of these:\n• Why is \"Stress and Anxiety\" happening?\n• How does \"Blood Sugar Balance\" help?",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Stress and Anxiety\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "I can help, but I need one specific target.\nPlease ask about your condition, a symptom, a product, or a remedy.\n\nTry one of these:\n• Why is \"Stress and Anxiety\" happening?\n• How does \"Blood Sugar Balance\" help?",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 28,
+      "question": "How soon should I book a doctor consultation?",
+      "status": 200,
+      "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Stress and Anxiety\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 29,
+      "question": "Is this an emergency right now?",
+      "status": 200,
+      "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Stress and Anxiety\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    },
+    {
+      "index": 30,
+      "question": "What are the red flags for this condition?",
+      "status": 200,
+      "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+      "mode": "normal",
+      "followup_suggestions": [
+        "Why is \"Stress and Anxiety\" happening?",
+        "How does \"Blood Sugar Balance\" help?"
+      ],
+      "raw": {
+        "mode": "normal",
+        "message": "Specific red-flag entries are not configured for this condition.\n\nSafety guidance: seek urgent care if you have severe dizziness, fainting, confusion, chest pain, shortness of breath, persistent vomiting, or very high/very low blood sugar symptoms.",
+        "followup_suggestions": [
+          "Why is \"Stress and Anxiety\" happening?",
+          "How does \"Blood Sugar Balance\" help?"
+        ]
+      }
+    }
+  ],
+  "finished_at": "2026-03-01T06:02:10.550605+00:00"
+}

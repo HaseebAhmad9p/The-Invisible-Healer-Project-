@@ -1,0 +1,5 @@
+-- ============================================
+-- Table: public.consultation_requests
+-- Rows: 0
+-- ============================================
+-- No rows in public.consultation_requests
