@@ -364,6 +364,8 @@ class SymptomPayload(BaseModel):
     baseline_priority: Optional[int] = None
     linked_products: List[SymptomProductLinkInfo] = Field(default_factory=list)
     linked_remedies: List[SymptomRemedyLinkInfo] = Field(default_factory=list)
+    foods_to_include: List["FoodSymptomLinkInput"] = Field(default_factory=list)
+    foods_to_avoid: List["FoodSymptomLinkInput"] = Field(default_factory=list)
 
     @field_validator("id")
     @classmethod
@@ -382,6 +384,8 @@ class Symptom(SymptomPayload):
 
     id: str
     metadata: Metadata
+    foods_to_include: List["FoodSymptomLink"] = Field(default_factory=list)
+    foods_to_avoid: List["FoodSymptomLink"] = Field(default_factory=list)
 
 
 # ============================================
@@ -653,10 +657,13 @@ class FoodSymptomLinkInput(BaseModel):
     """Input for linking foods to symptoms"""
     model_config = ConfigDict(extra="forbid")
 
-    symptom_id: str
-    relationship_type: FoodSymptomRelationshipType
+    food_id: str
+    relationship_type: FoodRelationshipType
     priority: int = Field(default=5, ge=1, le=10)
     reason: Optional[str] = None
+    notes: Optional[str] = None
+    doc_html: Optional[str] = None
+    doc_text: Optional[str] = None
 
 
 class FoodSymptomLink(FoodSymptomLinkInput):
@@ -664,9 +671,8 @@ class FoodSymptomLink(FoodSymptomLinkInput):
     model_config = ConfigDict(extra="forbid")
 
     id: Optional[str] = None
-    food_id: str
+    symptom_id: str
     created_at: Optional[datetime] = None
-
 
 class FoodPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")

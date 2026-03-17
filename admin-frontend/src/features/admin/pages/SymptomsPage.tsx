@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -11,6 +11,8 @@ import { getErrorMessage } from "../utils/errorMessage";
 import { getValidationMessage } from "../utils/validationMessage";
 import type {
   Category,
+  Food,
+  HealthIssueFoodLinkInput,
   IngredientDoc,
   Product,
   Remedy,
@@ -81,6 +83,8 @@ type SymptomFormState = {
   baseline_priority?: number;
   linked_products: SymptomProductLinkInfo[];
   linked_remedies: SymptomRemedyLinkInfo[];
+  foods_to_include: HealthIssueFoodLinkInput[];
+  foods_to_avoid: HealthIssueFoodLinkInput[];
 };
 
 const createEmptyForm = (): SymptomFormState => ({
@@ -93,6 +97,8 @@ const createEmptyForm = (): SymptomFormState => ({
   baseline_priority: undefined,
   linked_products: [],
   linked_remedies: [],
+  foods_to_include: [],
+  foods_to_avoid: [],
 });
 
 const createLinkedProduct = (): SymptomProductLinkInfo => ({
@@ -111,6 +117,13 @@ const createLinkedRemedy = (): SymptomRemedyLinkInfo => ({
   notes: "",
   doc_html: "",
   doc_text: "",
+});
+
+const createFoodLink = (): HealthIssueFoodLinkInput => ({
+  food_id: "",
+  relationship_type: "include",
+  priority: 5,
+  reason: "",
 });
 
 const ProductSymptomDocDialog = ({
@@ -282,11 +295,66 @@ const RemedySymptomDocDialog = ({
   );
 };
 
+// FoodDocDialog component (adapted from HealthIssuesPage)
+const FoodDocDialog = ({
+  open,
+  foodName,
+  relationshipType,
+  symptomName,
+  initialHtml,
+  onSave,
+  onClose,
+}: {
+  open: boolean;
+  foodName: string;
+  relationshipType: "include" | "avoid";
+  symptomName: string;
+  initialHtml: string;
+  onSave: (html: string, text: string) => void;
+  onClose: () => void;
+}) => {
+  const editor = useEditor({
+    extensions: TIPTAP_EXTENSIONS,
+    content: initialHtml || "",
+  }, [open, initialHtml]);
+
+  const handleSave = useCallback(() => {
+    const html = editor?.getHTML() ?? "";
+    const text = stripHtml(html);
+    onSave(html, text);
+  }, [editor, onSave]);
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Food Doc — {foodName}</DialogTitle>
+          <DialogDescription>
+            Document why <strong>{foodName}</strong> should be {relationshipType === "include" ? "included for" : "avoided with"}{" "}
+            <strong>{symptomName || "this symptom"}</strong>.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="rounded-[12px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] overflow-hidden">
+          <MiniToolbar editor={editor} />
+          <EditorContent editor={editor} className="prose prose-sm max-w-none p-3 min-h-[220px] focus-within:outline-none [&_.tiptap]:outline-none [&_.tiptap]:min-h-[200px]" />
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave}>Save Document</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const SymptomsPage = () => {
   const [symptoms, setSymptoms] = useState<Symptom[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [remedies, setRemedies] = useState<Remedy[]>([]);
+  const [foods, setFoods] = useState<Food[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [formState, setFormState] = useState<SymptomFormState>(createEmptyForm());
@@ -298,6 +366,7 @@ const SymptomsPage = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [productDocIndex, setProductDocIndex] = useState<number | null>(null);
   const [remedyDocIndex, setRemedyDocIndex] = useState<number | null>(null);
+  const [foodDocTarget, setFoodDocTarget] = useState<{ type: "include" | "avoid"; index: number } | null>(null);
   const navigate = useNavigate();
 
   const isEditing = Boolean(selectedId);
@@ -307,6 +376,7 @@ const SymptomsPage = () => {
     [symptoms, selectedId],
   );
   const categoryMap = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
+  const foodMap = useMemo(() => new Map(foods.map((f) => [f.id, f.name])), [foods]);
 
   const filteredSymptoms = useMemo(() => {
     if (!searchTerm.trim()) return symptoms;
@@ -327,16 +397,18 @@ const SymptomsPage = () => {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [symptomData, categoryData, productData, remedyData] = await Promise.all([
+      const [symptomData, categoryData, productData, remedyData, foodData] = await Promise.all([
         adminApi.listSymptoms(),
         adminApi.listCategories(),
         adminApi.listProducts(),
         adminApi.listRemedies(),
+        adminApi.listFoods(), // Ensure this method exists
       ]);
       setSymptoms(symptomData);
       setCategories(categoryData);
       setProducts(productData);
       setRemedies(remedyData);
+      setFoods(foodData);
     } catch (error) {
       console.error(error);
       toast(getErrorMessage(error, "Failed to load symptoms"));
@@ -357,6 +429,7 @@ const SymptomsPage = () => {
     setSelectedId(null);
     setProductDocIndex(null);
     setRemedyDocIndex(null);
+    setFoodDocTarget(null);
   };
 
   const handleEdit = (symptom: Symptom) => {
@@ -371,6 +444,9 @@ const SymptomsPage = () => {
       baseline_priority: symptom.baseline_priority,
       linked_products: symptom.linked_products ?? [],
       linked_remedies: symptom.linked_remedies ?? [],
+      // Use type assertion to bypass missing fields in Symptom type
+      foods_to_include: (symptom as any).foods_to_include ?? [],
+      foods_to_avoid: (symptom as any).foods_to_avoid ?? [],
     });
     setPhrasesText(symptom.patient_phrases.join("\n"));
     setSynonymsText(symptom.synonyms.join("\n"));
@@ -404,6 +480,7 @@ const SymptomsPage = () => {
         nextErrors.linked_remedies = "Each linked remedy must be unique";
       }
     }
+    // Foods are optional, no validation added here (mirroring health issue page)
     return nextErrors;
   };
 
@@ -449,6 +526,49 @@ const SymptomsPage = () => {
     }));
   };
 
+  // Food handlers
+  const addFoodToInclude = () => {
+    setFormState((prev) => ({
+      ...prev,
+      foods_to_include: [...prev.foods_to_include, { ...createFoodLink(), relationship_type: "include" }],
+    }));
+  };
+
+  const updateFoodToInclude = (index: number, patch: Partial<HealthIssueFoodLinkInput>) => {
+    setFormState((prev) => ({
+      ...prev,
+      foods_to_include: prev.foods_to_include.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
+  };
+
+  const removeFoodToInclude = (index: number) => {
+    setFormState((prev) => ({
+      ...prev,
+      foods_to_include: prev.foods_to_include.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const addFoodToAvoid = () => {
+    setFormState((prev) => ({
+      ...prev,
+      foods_to_avoid: [...prev.foods_to_avoid, { ...createFoodLink(), relationship_type: "avoid" }],
+    }));
+  };
+
+  const updateFoodToAvoid = (index: number, patch: Partial<HealthIssueFoodLinkInput>) => {
+    setFormState((prev) => ({
+      ...prev,
+      foods_to_avoid: prev.foods_to_avoid.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
+  };
+
+  const removeFoodToAvoid = (index: number) => {
+    setFormState((prev) => ({
+      ...prev,
+      foods_to_avoid: prev.foods_to_avoid.filter((_, idx) => idx !== index),
+    }));
+  };
+
   const handleSave = async () => {
     const patient_phrases = parseList(phrasesText);
     const synonyms = parseList(synonymsText);
@@ -485,6 +605,9 @@ const SymptomsPage = () => {
           baseline_priority: saved.baseline_priority,
           linked_products: saved.linked_products ?? [],
           linked_remedies: saved.linked_remedies ?? [],
+          // Use type assertion when reading from saved symptom
+          foods_to_include: (saved as any).foods_to_include ?? [],
+          foods_to_avoid: (saved as any).foods_to_avoid ?? [],
         });
         setPhrasesText(saved.patient_phrases.join("\n"));
         setSynonymsText(saved.synonyms.join("\n"));
@@ -906,6 +1029,146 @@ const SymptomsPage = () => {
           )}
         </div>
 
+        {/* Foods to Include Section */}
+        <div className="space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h4 className="text-[18px] font-semibold text-[hsl(var(--text-primary))]">Foods to Include</h4>
+              <p className="text-xs text-[hsl(var(--text-tertiary))]">
+                Foods that are beneficial for this symptom.
+              </p>
+            </div>
+            <Button variant="outline" onClick={addFoodToInclude} disabled={foods.length === 0}>
+              + Add Food
+            </Button>
+          </div>
+
+          {formState.foods_to_include.length === 0 ? (
+            <p className="text-sm text-[hsl(var(--text-tertiary))]">
+              {foods.length === 0 ? "No foods available. Create foods first." : "No foods to include added yet."}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {formState.foods_to_include.map((link, index) => (
+                <div
+                  key={`include-${index}`}
+                  className="grid gap-3 rounded-[16px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-4 md:grid-cols-4"
+                >
+                  <div className="md:col-span-1">
+                    <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Food</label>
+                    <Select
+                      value={link.food_id || undefined}
+                      onValueChange={(value) => updateFoodToInclude(index, { food_id: value })}
+                    >
+                      <SelectTrigger className="h-11 rounded-[12px] border border-[hsl(var(--stroke-100))] bg-[hsl(var(--surface-600))]">
+                        <SelectValue placeholder="Select food" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {foods.map((food) => (
+                          <SelectItem key={food.id} value={food.id}>
+                            {food.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Reason</label>
+                    <Input
+                      value={link.reason ?? ""}
+                      onChange={(event) => updateFoodToInclude(index, { reason: event.target.value })}
+                      placeholder="Why this food is beneficial"
+                    />
+                  </div>
+                  <div className="flex items-end justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => setFoodDocTarget({ type: "include", index })}
+                    >
+                      {link.doc_html ? "Edit Doc" : "Add Doc"}
+                    </Button>
+                    <Button variant="outline" onClick={() => removeFoodToInclude(index)}>
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Foods to Avoid Section */}
+        <div className="space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h4 className="text-[18px] font-semibold text-[hsl(var(--text-primary))]">Foods to Avoid</h4>
+              <p className="text-xs text-[hsl(var(--text-tertiary))]">
+                Foods that may worsen this symptom.
+              </p>
+            </div>
+            <Button variant="outline" onClick={addFoodToAvoid} disabled={foods.length === 0}>
+              + Add Food
+            </Button>
+          </div>
+
+          {formState.foods_to_avoid.length === 0 ? (
+            <p className="text-sm text-[hsl(var(--text-tertiary))]">
+              {foods.length === 0 ? "No foods available. Create foods first." : "No foods to avoid added yet."}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {formState.foods_to_avoid.map((link, index) => (
+                <div
+                  key={`avoid-${index}`}
+                  className="grid gap-3 rounded-[16px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-4 md:grid-cols-4"
+                >
+                  <div className="md:col-span-1">
+                    <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Food</label>
+                    <Select
+                      value={link.food_id || undefined}
+                      onValueChange={(value) => updateFoodToAvoid(index, { food_id: value })}
+                    >
+                      <SelectTrigger className="h-11 rounded-[12px] border border-[hsl(var(--stroke-100))] bg-[hsl(var(--surface-600))]">
+                        <SelectValue placeholder="Select food" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {foods.map((food) => (
+                          <SelectItem key={food.id} value={food.id}>
+                            {food.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Reason</label>
+                    <Input
+                      value={link.reason ?? ""}
+                      onChange={(event) => updateFoodToAvoid(index, { reason: event.target.value })}
+                      placeholder="Why this food should be avoided"
+                    />
+                  </div>
+                  <div className="flex items-end justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => setFoodDocTarget({ type: "avoid", index })}
+                    >
+                      {link.doc_html ? "Edit Doc" : "Add Doc"}
+                    </Button>
+                    <Button variant="outline" onClick={() => removeFoodToAvoid(index)}>
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-xs text-[hsl(var(--text-tertiary))]">
             {isEditing ? "Metadata is updated automatically when you save." : "Metadata will be set on first save."}
@@ -958,6 +1221,27 @@ const SymptomsPage = () => {
           onClose={() => setRemedyDocIndex(null)}
         />
       )}
+
+      {foodDocTarget && (() => {
+        const foodList = foodDocTarget.type === "include" ? formState.foods_to_include : formState.foods_to_avoid;
+        const foodLink = foodList[foodDocTarget.index];
+        if (!foodLink) return null;
+        return (
+          <FoodDocDialog
+            open
+            foodName={foodMap.get(foodLink.food_id) ?? foodLink.food_id}
+            relationshipType={foodDocTarget.type}
+            symptomName={formState.name}
+            initialHtml={foodLink.doc_html ?? ""}
+            onSave={(html, text) => {
+              const updater = foodDocTarget.type === "include" ? updateFoodToInclude : updateFoodToAvoid;
+              updater(foodDocTarget.index, { doc_html: html, doc_text: text });
+              setFoodDocTarget(null);
+            }}
+            onClose={() => setFoodDocTarget(null)}
+          />
+        );
+      })()}
 
       <AlertDialog
         open={Boolean(deleteTarget)}

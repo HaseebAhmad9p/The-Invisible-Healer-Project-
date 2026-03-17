@@ -18,8 +18,9 @@ from ...schemas.chat import (
     PrescriptionPreviewDoctor,
     PrescriptionPreviewProduct,
     PrescriptionPreviewRemedy,
-    PrescriptionPreviewFood,  # ✅ ADDED
-    PrescriptionPreviewResponse,
+    PrescriptionPreviewFood,
+    HealthIssuePrescriptionResponse,
+    SymptomPrescriptionResponse,
     ChatRequest,
     ChatTurn,
 )
@@ -27,7 +28,7 @@ from ...orchestrator import get_orchestrator
 from ...services.chat.session_manager import SessionAccessError, get_session_manager
 from ...services.chat.recommendation import get_recommendation_service
 from ...services.chat.greeting_service import is_pure_greeting, greeting_reply_for_state
-from ...services.chat.flow_dispatcher import dispatch_chat  # ✅ NEW: central router
+from ...services.chat.flow_dispatcher import dispatch_chat
 from ...services.storage.supabase_store import get_supabase_store
 
 router = APIRouter(tags=["chat"])
@@ -412,7 +413,7 @@ def _format_prescription_text(
 
 
 # -----------------------------------------------------------------------------
-# ✅ NEW: HealthIssue ↔ Food links loader from health_issue_foods dataset/table
+# HealthIssue ↔ Food links loader from health_issue_foods dataset/table
 # -----------------------------------------------------------------------------
 def _load_health_issue_food_links(orchestrator, health_issue_id: str) -> tuple[list[dict], list[dict]]:
     """
@@ -540,11 +541,14 @@ def _build_food_preview(orchestrator, links: list[dict]) -> list[PrescriptionPre
     return items
 
 
-@router.get("/chat/prescription/{session_id}", response_model=PrescriptionPreviewResponse)
+@router.get("/chat/prescription/{session_id}")
 def get_prescription_preview(
     session_id: str,
     current_user: dict = Depends(get_current_user_from_cookie),
-) -> PrescriptionPreviewResponse:
+) -> HealthIssuePrescriptionResponse | SymptomPrescriptionResponse:
+    """
+    Returns a prescription preview. The response type depends on the session's flow.
+    """
     session_manager = get_session_manager()
     recommendation_service = get_recommendation_service()
     orchestrator = get_orchestrator()
@@ -554,15 +558,34 @@ def get_prescription_preview(
         session = session_manager.get_session(session_id, user_id=current_user_id)
     except SessionAccessError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+    # Determine flow (default to health_issue if not set)
+    track = session.get("case_1_track", "health_issue")
+    logger.info(f"Prescription preview: session {session_id}, track = {track}")
+
     state = session.get("state", "initial")
     assessment_ready = state in {"recommendations", "follow_up"}
 
+    # Helper to create a minimal response when not ready
+    def _not_ready_response(flow: str) -> HealthIssuePrescriptionResponse | SymptomPrescriptionResponse:
+        notice = "Prescription preview will appear after Q&A is complete and recommendations are generated."
+        if flow == "symptom":
+            return SymptomPrescriptionResponse(
+                flow="symptom",
+                session_id=session_id,
+                ready=False,
+                notice=notice,
+            )
+        else:
+            return HealthIssuePrescriptionResponse(
+                flow="health_issue",
+                session_id=session_id,
+                ready=False,
+                notice=notice,
+            )
+
     if not assessment_ready:
-        return PrescriptionPreviewResponse(
-            session_id=session_id,
-            ready=False,
-            notice="Prescription preview will appear after Q&A is complete and recommendations are generated.",
-        )
+        return _not_ready_response(track)
 
     health_issue = session.get("health_issue") or {}
     condition_id = _clean_text(health_issue.get("id")) or _clean_text(session.get("health_issue_id")) or None
@@ -604,13 +627,11 @@ def get_prescription_preview(
     symptom_ids = list(symptom_names_by_id.keys())
     symptoms = list(symptom_names_by_id.values())
 
+    # If there is no condition and no symptoms, still return a minimal response
     if not condition_id and not symptom_ids:
-        return PrescriptionPreviewResponse(
-            session_id=session_id,
-            ready=False,
-            notice="No prescription yet. Continue the chat and we will prepare one.",
-        )
+        return _not_ready_response(track)
 
+    # ---- Data collection (unchanged) ----
     product_symptom_map: dict[str, set[str]] = {}
     direct_product_dosage_map: dict[str, str] = {}
     hi_symptom_product_dosage_map: dict[str, str] = {}
@@ -883,9 +904,9 @@ def get_prescription_preview(
         session_for_text["health_issue"] = health_issue
         recommendation_text = recommendation_service.format_recommendations(session_for_text)
 
-        from ...services.chat.recommendation.builder import build_followup_context
+        from ...services.chat.recommendation.followup_context import build_followup_context
         session["followup_context"] = build_followup_context(session_for_text)
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         logger.warning("Failed to generate recommendation text for preview: %s", exc)
         recommendation_text = None
 
@@ -901,27 +922,50 @@ def get_prescription_preview(
     recommended_doctor = _pick_recommended_doctor(orchestrator, condition_id)
 
     ready = bool(condition_name or products or remedies or recommendation_text or foods_to_include or foods_to_avoid)
-    return PrescriptionPreviewResponse(
-        session_id=session_id,
-        ready=ready,
-        condition_id=condition_id,
-        condition_name=condition_name,
-        condition_overview=condition_overview,
-        condition_image_url=condition_image_url,
-        condition_video_url=condition_video_url,
-        condition_video_title=condition_video_title,
-        severity=severity,
-        symptoms=symptoms,
-        red_flags=red_flag_names,
-        products=products,
-        remedies=remedies,
-        foods_to_include=foods_to_include,  # ✅ ADDED
-        foods_to_avoid=foods_to_avoid,      # ✅ ADDED
-        recommended_doctor=recommended_doctor,
-        recommendation_text=recommendation_text,
-        prescription_text=prescription_text,
-        notice=("No prescription yet. Continue the chat and we will prepare one." if not ready else None),
-    )
+    notice = "No prescription yet. Continue the chat and we will prepare one." if not ready else None
+
+    # Return flow-specific response
+    if track == "symptom":
+        symptom = session.get("symptom") or (session.get("confirmed_symptoms")[0] if session.get("confirmed_symptoms") else {})
+        return SymptomPrescriptionResponse(
+            flow="symptom",
+            session_id=session_id,
+            ready=ready,
+            symptom_id=_clean_text(symptom.get("id")),
+            symptom_name=_clean_text(symptom.get("name")),
+            symptom_overview=_clean_text(symptom.get("overview")) or None,
+            products=products,
+            remedies=remedies,
+            foods_to_include=foods_to_include,
+            foods_to_avoid=foods_to_avoid,
+            recommended_doctor=recommended_doctor,
+            recommendation_text=recommendation_text,
+            prescription_text=prescription_text,
+            notice=notice,
+        )
+    else:
+        return HealthIssuePrescriptionResponse(
+            flow="health_issue",
+            session_id=session_id,
+            ready=ready,
+            condition_id=condition_id,
+            condition_name=condition_name,
+            condition_overview=condition_overview,
+            condition_image_url=condition_image_url,
+            condition_video_url=condition_video_url,
+            condition_video_title=condition_video_title,
+            severity=severity,
+            symptoms=symptoms,
+            red_flags=red_flag_names,
+            products=products,
+            remedies=remedies,
+            foods_to_include=foods_to_include,
+            foods_to_avoid=foods_to_avoid,
+            recommended_doctor=recommended_doctor,
+            recommendation_text=recommendation_text,
+            prescription_text=prescription_text,
+            notice=notice,
+        )
 
 
 @router.post("/chat/message", response_model=ChatApiResponse)
@@ -931,7 +975,7 @@ async def send_msg(
     payload: ChatRequest,
     current_user: dict = Depends(get_current_user_from_cookie),
     _: None = Depends(require_csrf),
-) -> ChatApiResponse:  # noqa: ARG001
+) -> ChatApiResponse:
     session_manager = get_session_manager()
     current_user_id = current_user.get("id")
 
@@ -1006,9 +1050,7 @@ async def send_msg(
         logger.info(f"Greeting handled globally (state={current_state})")
         return ChatNormalResponse(mode="normal", message=bot_response)
 
-    # -------------------------------------------------------------------------
-    # ✅ NEW LOGIC: Always route via Flow Dispatcher
-    # -------------------------------------------------------------------------
+    # Route via Flow Dispatcher
     response = await dispatch_chat(
         session=session,
         user_message=user_message,
@@ -1018,7 +1060,6 @@ async def send_msg(
     )
 
     # Safety: ensure we always append assistant turn for fallback paths
-    # (Case 1 flow already appends assistant turns internally.)
     last_turn = chat_turns[-1] if chat_turns else None
     already_appended = bool(last_turn and last_turn.role == "assistant" and last_turn.count == turn_number)
 
@@ -1026,7 +1067,6 @@ async def send_msg(
         msg = ""
         if isinstance(response, ChatNormalResponse):
             msg = response.message or ""
-        # if other response types exist, you can extend extraction here
         assistant_turn = ChatTurn(
             count=turn_number,
             role="assistant",

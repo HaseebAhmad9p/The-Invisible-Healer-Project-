@@ -379,20 +379,28 @@ const PrescriptionOverlay = ({ open, onOpenChange, preview, onRestartAssessment 
   const [actionFeedback, setActionFeedback] = useState("");
   const products = preview?.products || [];
   const remedies = preview?.remedies || [];
-  const diseaseOverview = (preview?.condition_overview || "").trim();
-  const conditionName = (preview?.condition_name || "").trim();
   const previewWithFoods = preview as PrescriptionPreviewWithFoods | null;
 
   const foodsToInclude = useMemo(() => coerceFoodItems(previewWithFoods?.foods_to_include), [previewWithFoods]);
   const foodsToAvoid = useMemo(() => coerceFoodItems(previewWithFoods?.foods_to_avoid), [previewWithFoods]);
 
+  // Determine flow and render appropriate fields
+  const isSymptomFlow = preview?.flow === "symptom";
+  const entityName = isSymptomFlow ? preview?.symptom_name : preview?.condition_name;
+  const entityOverview = isSymptomFlow ? preview?.symptom_overview : preview?.condition_overview;
+  const severity = !isSymptomFlow ? preview?.severity : undefined;
+  const symptoms = !isSymptomFlow ? preview?.symptoms : undefined;
+  const redFlags = !isSymptomFlow ? preview?.red_flags : undefined;
+  const conditionVideoUrl = !isSymptomFlow ? preview?.condition_video_url : undefined;
+  const conditionVideoTitle = !isSymptomFlow ? preview?.condition_video_title : undefined;
+
   const getProductContextLabels = (targetSymptoms: string[] = []) => {
     const labels: string[] = [];
     const seen = new Set<string>();
 
-    if (conditionName) {
-      labels.push(`for ${conditionName}`);
-      seen.add(conditionName.toLowerCase());
+    if (!isSymptomFlow && entityName) {
+      labels.push(`for ${entityName}`);
+      seen.add(entityName.toLowerCase());
     }
 
     for (const symptom of targetSymptoms) {
@@ -470,31 +478,35 @@ const PrescriptionOverlay = ({ open, onOpenChange, preview, onRestartAssessment 
             <section className="rounded-xl border border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface-700))] p-4">
               <div className="flex items-center gap-2">
                 <Stethoscope className="h-5 w-5 text-[hsl(var(--accent-100))]" />
-                <p className="text-lg font-semibold text-[hsl(var(--text-primary))]">Disease Basic Information</p>
+                <p className="text-lg font-semibold text-[hsl(var(--text-primary))]">
+                  {isSymptomFlow ? "Symptom Information" : "Disease Basic Information"}
+                </p>
               </div>
               <div className="mt-3 space-y-2 text-sm text-[hsl(var(--text-secondary))]">
                 <p>
-                  <span className="text-[hsl(var(--text-tertiary))]">Health Issue:</span>{" "}
-                  <span className="text-[hsl(var(--text-primary))]">{preview?.condition_name || "Not set"}</span>
+                  <span className="text-[hsl(var(--text-tertiary))]">
+                    {isSymptomFlow ? "Symptom:" : "Health Issue:"}
+                  </span>{" "}
+                  <span className="text-[hsl(var(--text-primary))]">{entityName || "Not set"}</span>
                 </p>
-                {preview?.severity && (
+                {!isSymptomFlow && severity && (
                   <p>
                     <span className="text-[hsl(var(--text-tertiary))]">Severity:</span>{" "}
-                    <span className="text-[hsl(var(--text-primary))]">{preview.severity}</span>
+                    <span className="text-[hsl(var(--text-primary))]">{severity}</span>
                   </p>
                 )}
                 <p className="pt-1 text-[hsl(var(--text-primary))]">
-                  {diseaseOverview || "No disease overview available yet."}
+                  {entityOverview || `No ${isSymptomFlow ? "symptom" : "disease"} overview available yet.`}
                 </p>
-                {preview?.condition_video_url && (
+                {conditionVideoUrl && (
                   <p className="pt-1">
                     <a
                       className="text-[hsl(var(--accent-100))] hover:underline"
-                      href={preview.condition_video_url}
+                      href={conditionVideoUrl}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {preview.condition_video_title || "Watch condition overview video"}
+                      {conditionVideoTitle || "Watch condition overview video"}
                     </a>
                   </p>
                 )}

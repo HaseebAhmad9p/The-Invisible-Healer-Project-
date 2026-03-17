@@ -21,6 +21,7 @@ from ...schemas.admin import (
     Product,
     Remedy,
     RedFlag,
+    FoodSymptomLink,      # <-- added import
 )
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import (
@@ -43,6 +44,11 @@ def _parse_symptom(raw: dict) -> Symptom:
         raw["linked_products"] = []
     if not isinstance(raw.get("linked_remedies"), list):
         raw["linked_remedies"] = []
+    if not isinstance(raw.get("foods_to_include"), list):
+        raw["foods_to_include"] = []
+    if not isinstance(raw.get("foods_to_avoid"), list):
+        raw["foods_to_avoid"] = []
+
     return parse_entity(Symptom, raw, "symptom")
 
 
@@ -62,6 +68,11 @@ def _parse_red_flag(raw: dict) -> RedFlag:
     if not isinstance(raw.get("triggers"), list):
         raw["triggers"] = []
     return parse_entity(RedFlag, raw, "red_flag")
+
+
+def _enrich_food_links(links: List[dict], symptom_id: str) -> List[FoodSymptomLink]:
+    """Convert FoodSymptomLinkInput dicts to FoodSymptomLink objects by adding symptom_id."""
+    return [FoodSymptomLink(symptom_id=symptom_id, **link) for link in links]
 
 
 @router.get("", response_model=list[Symptom])
@@ -86,11 +97,16 @@ def create_symptom(payload: SymptomPayload) -> Symptom:
 
     validate_symptom_references(payload, store)
 
+    # Convert food links to include symptom_id
+    data = payload.model_dump(exclude={"id"})
+    data["foods_to_include"] = _enrich_food_links(data.get("foods_to_include", []), entity_id)
+    data["foods_to_avoid"] = _enrich_food_links(data.get("foods_to_avoid", []), entity_id)
+
     metadata = Metadata(version=1, last_updated=datetime.now(timezone.utc))
     symptom = Symptom(
         id=entity_id,
         metadata=metadata,
-        **payload.model_dump(exclude={"id"}),
+        **data,
     )
     store.create_entity("symptoms", entity_id, symptom.model_dump(mode="json"))
     return symptom
@@ -108,11 +124,17 @@ def update_symptom(entity_id: str, payload: SymptomPayload) -> Symptom:
 
     current = _parse_symptom(existing)
     payload = preserve_rich_content(payload, current)
+
+    # Convert food links to include symptom_id
+    data = payload.model_dump(exclude={"id"})
+    data["foods_to_include"] = _enrich_food_links(data.get("foods_to_include", []), entity_id)
+    data["foods_to_avoid"] = _enrich_food_links(data.get("foods_to_avoid", []), entity_id)
+
     metadata = Metadata(version=current.metadata.version + 1, last_updated=datetime.now(timezone.utc))
     symptom = Symptom(
         id=entity_id,
         metadata=metadata,
-        **payload.model_dump(exclude={"id"}),
+        **data,
     )
     store.update_entity("symptoms", entity_id, symptom.model_dump(mode="json"))
     return symptom

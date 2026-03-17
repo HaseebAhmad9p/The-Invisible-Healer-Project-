@@ -679,7 +679,9 @@ async def handle_symptom_case1(
                 symptom.setdefault("user_context", (user_message or "").strip())
 
             session["case"] = 1
-            session["case_1_track"] = session.get("case_1_track") or "symptom"
+            # ✅ Force case_1_track to "symptom"
+            session["case_1_track"] = "symptom"
+            logger.info(f"Symptom flow: set case_1_track to symptom for session {session_id}")
 
             session["symptom"] = symptom
             session["symptom_id"] = symptom.get("id")

@@ -1,4 +1,3 @@
-# backend/app/schemas/chat.py
 from pydantic import BaseModel, Field
 from typing import Annotated, List, Literal, Optional, Union
 from datetime import datetime
@@ -108,7 +107,13 @@ class PrescriptionPreviewDoctor(BaseModel):
     library_path: Optional[str] = None
 
 
-class PrescriptionPreviewResponse(BaseModel):
+# ----------------------------------------------------------------------
+# Separate prescription preview responses for each flow
+# ----------------------------------------------------------------------
+
+class HealthIssuePrescriptionResponse(BaseModel):
+    """Prescription preview for health‑issue flow (case_1_track = health_issue / derived)."""
+    flow: Literal["health_issue"] = "health_issue"
     session_id: str
     ready: bool = False
     condition_id: Optional[str] = None
@@ -120,14 +125,38 @@ class PrescriptionPreviewResponse(BaseModel):
     severity: Optional[str] = None
     symptoms: List[str] = Field(default_factory=list)
     red_flags: List[str] = Field(default_factory=list)
-    products: List["PrescriptionPreviewProduct"] = Field(default_factory=list)
-    remedies: List["PrescriptionPreviewRemedy"] = Field(default_factory=list)
-
-    # ✅ NEW: Foods linked with Health Issue (NOT symptom-food)
+    products: List[PrescriptionPreviewProduct] = Field(default_factory=list)
+    remedies: List[PrescriptionPreviewRemedy] = Field(default_factory=list)
+    # Foods linked with Health Issue (NOT symptom-food)
     foods_to_include: List[PrescriptionPreviewFood] = Field(default_factory=list)
     foods_to_avoid: List[PrescriptionPreviewFood] = Field(default_factory=list)
     recommended_doctor: Optional[PrescriptionPreviewDoctor] = None
-
     recommendation_text: Optional[str] = None
     prescription_text: Optional[str] = None  # Formatted prescription for printing/display
     notice: Optional[str] = None
+
+
+class SymptomPrescriptionResponse(BaseModel):
+    """Prescription preview for symptom flow (case_1_track = symptom)."""
+    flow: Literal["symptom"] = "symptom"
+    session_id: str
+    ready: bool = False
+    symptom_id: Optional[str] = None
+    symptom_name: Optional[str] = None
+    symptom_overview: Optional[str] = None
+    products: List[PrescriptionPreviewProduct] = Field(default_factory=list)
+    remedies: List[PrescriptionPreviewRemedy] = Field(default_factory=list)
+    # Symptom-specific foods
+    foods_to_include: List[PrescriptionPreviewFood] = Field(default_factory=list)
+    foods_to_avoid: List[PrescriptionPreviewFood] = Field(default_factory=list)
+    recommended_doctor: Optional[PrescriptionPreviewDoctor] = None
+    recommendation_text: Optional[str] = None
+    prescription_text: Optional[str] = None
+    notice: Optional[str] = None
+
+
+# Discriminated union for the endpoint
+PrescriptionPreviewResponse = Annotated[
+    Union[HealthIssuePrescriptionResponse, SymptomPrescriptionResponse],
+    Field(discriminator="flow")
+]

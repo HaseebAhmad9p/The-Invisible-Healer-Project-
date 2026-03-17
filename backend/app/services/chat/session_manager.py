@@ -476,7 +476,8 @@ class SessionManager:
         # Rebuild followup_context if needed (not persisted)
         if session.get("state") in {"recommendations", "follow_up"}:
             try:
-                from .recommendation.builder import build_followup_context
+                # Updated import after refactoring
+                from .recommendation.followup_context import build_followup_context
                 session["followup_context"] = build_followup_context(session)
             except Exception:
                 logger.warning("Could not rebuild followup context on session load")
@@ -508,6 +509,7 @@ class SessionManager:
 
             # Unified track (everything goes to case_1_track)
             normalized_track = self._normalize_track(session.get("case_1_track")) or self._normalize_track(session.get("case_3_track"))
+            logger.info(f"Saving session {session_id} with case_1_track = {normalized_track}")
 
             # If any track is set and case is NULL, lock case to 1
             if normalized_track and normalized_case is None:

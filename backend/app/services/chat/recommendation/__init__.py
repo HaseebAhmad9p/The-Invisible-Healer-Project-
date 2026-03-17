@@ -1,20 +1,16 @@
-# backend/app/services/chat/recommendation/__init__.py
 """
-Recommendation System Package
+Recommendation package.
 
-Handles product and remedy recommendations based on health issues and symptoms.
-Uses a 4-layer architecture for structured recommendations.
+Exports the main service and formatting functions.
 """
 
 from .service import RecommendationService, get_recommendation_service
-from .builder import build_recommendation_panel, format_recommendation_as_text, build_followup_context
+from .formatter import format_recommendation_as_text
+from .followup_context import build_followup_context
 
 __all__ = [
-    # Main service
     "RecommendationService",
     "get_recommendation_service",
-    # Builder functions
-    "build_recommendation_panel",
     "format_recommendation_as_text",
     "build_followup_context",
 ]
