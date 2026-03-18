@@ -283,7 +283,6 @@ class DiseaseSymptomLink(DiseaseSymptomLinkInput):
 # ============================================
 # HEALTH ISSUE
 # ============================================
-
 class HealthIssuePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -306,7 +305,9 @@ class HealthIssuePayload(BaseModel):
     baseline_product_docs: List[BaselineProductDoc] = Field(default_factory=list)
     baseline_remedy_docs: List[BaselineRemedyDoc] = Field(default_factory=list)
     status: HealthIssueStatus = "draft"
+
     related_symptoms: List[DiseaseSymptomLinkInput] = Field(default_factory=list)
+    questions: List[EmbeddedQuestion] = Field(default_factory=list)
     foods_to_include: List["HealthIssueFoodLinkInput"] = Field(default_factory=list)
     foods_to_avoid: List["HealthIssueFoodLinkInput"] = Field(default_factory=list)
 
@@ -321,7 +322,7 @@ class HealthIssuePayload(BaseModel):
         if not suffix or not ID_PATTERN.match(suffix):
             raise ValueError("id must be lowercase and contain only letters, numbers, and underscores")
         return value
-
+    
 
 class HealthIssue(HealthIssuePayload):
     model_config = ConfigDict(extra="forbid")

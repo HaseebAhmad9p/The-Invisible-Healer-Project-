@@ -25,7 +25,10 @@ from ...schemas.admin import (
     Metadata,
 )
 from ...services.storage.supabase_store import get_supabase_store
-from ...services.validators.referential import cleanup_health_issue_references, validate_health_issue_references
+from ...services.validators.referential import (
+    cleanup_health_issue_references,
+    validate_health_issue_references,
+)
 
 router = APIRouter(prefix="/health-issues", tags=["admin-health-issues"])
 logger = logging.getLogger(__name__)
@@ -34,6 +37,7 @@ store = get_supabase_store()
 
 
 def _supports_disease_symptom_questions() -> bool:
+    """Check if disease_symptoms table has questions column"""
     try:
         store.client.table("disease_symptoms").select("questions").limit(1).execute()
         return True
@@ -42,12 +46,31 @@ def _supports_disease_symptom_questions() -> bool:
         return False
 
 
-def _ensure_questions_column_if_needed(related: list[DiseaseSymptomLinkInput]) -> None:
-    has_questions = any(link.questions for link in related)
-    if has_questions and not _supports_disease_symptom_questions():
+def _supports_health_issue_questions() -> bool:
+    """Check if health_issues table has questions column"""
+    try:
+        store.client.table("health_issues").select("questions").limit(1).execute()
+        return True
+    except Exception as exc:
+        logger.warning("health_issues.questions is unavailable: %s", exc)
+        return False
+
+
+def _ensure_questions_column_if_needed(payload: HealthIssuePayload) -> None:
+    """Ensure database has required question columns before saving"""
+    has_related_symptom_questions = any(link.questions for link in payload.related_symptoms)
+    has_health_issue_questions = bool(payload.questions)
+
+    if has_related_symptom_questions and not _supports_disease_symptom_questions():
         raise_bad_request(
-            "Question storage is not ready in database. Apply migration "
+            "Disease symptom question storage is not ready in database. Apply migration "
             "'backend/supabase/migrations/016_add_disease_symptom_questions.sql' first."
+        )
+
+    if has_health_issue_questions and not _supports_health_issue_questions():
+        raise_bad_request(
+            "Health issue question storage is not ready in database. Apply migration "
+            "to add 'questions' column to the 'health_issues' table first."
         )
 
 
@@ -65,7 +88,10 @@ def _links_for_disease(disease_id: str) -> list[DiseaseSymptomLink]:
     return [link for link in links if link.disease_id == disease_id]
 
 
-def _replace_disease_links(disease_id: str, related: list[DiseaseSymptomLinkInput]) -> list[DiseaseSymptomLink]:
+def _replace_disease_links(
+    disease_id: str,
+    related: list[DiseaseSymptomLinkInput],
+) -> list[DiseaseSymptomLink]:
     raw_links = store.read_links("disease_symptoms.json")
     remaining = [link for link in raw_links if link.get("disease_id") != disease_id]
     next_links = [
@@ -80,13 +106,16 @@ def _parse_food_links(raw: list[dict]) -> list[HealthIssueFoodLink]:
     return parse_entity_list(HealthIssueFoodLink, raw, "health issue food link")
 
 
-def _food_links_for_health_issue(health_issue_id: str) -> tuple[list[HealthIssueFoodLink], list[HealthIssueFoodLink]]:
+def _food_links_for_health_issue(
+    health_issue_id: str,
+) -> tuple[list[HealthIssueFoodLink], list[HealthIssueFoodLink]]:
     """Get food links for a health issue, split into include and avoid lists."""
     raw_links = store.read_links("health_issue_foods.json")
     all_links = [link for link in raw_links if link.get("health_issue_id") == health_issue_id]
 
-    include_links = []
-    avoid_links = []
+    include_links: list[HealthIssueFoodLink] = []
+    avoid_links: list[HealthIssueFoodLink] = []
+
     for link in all_links:
         parsed = HealthIssueFoodLink.model_validate(link)
         if parsed.relationship_type == "include":
@@ -137,115 +166,162 @@ def _replace_food_links(
 
 @router.get("", response_model=list[HealthIssue])
 def list_health_issues() -> list[HealthIssue]:
+    """List all health issues with their related symptoms and food links"""
     items = store.list_entities("health_issues")
     results: list[HealthIssue] = []
+
     for item in items:
         issue = _parse_health_issue(item)
         related = _links_for_disease(issue.id)
         foods_include, foods_avoid = _food_links_for_health_issue(issue.id)
-        results.append(issue.model_copy(update={
-            "related_symptoms": related,
-            "foods_to_include": foods_include,
-            "foods_to_avoid": foods_avoid,
-        }))
+
+        results.append(
+            issue.model_copy(
+                update={
+                    "related_symptoms": related,
+                    "foods_to_include": foods_include,
+                    "foods_to_avoid": foods_avoid,
+                }
+            )
+        )
+
     return results
 
 
 @router.get("/{entity_id}", response_model=HealthIssue)
 def get_health_issue(entity_id: str) -> HealthIssue:
+    """Get a single health issue by ID"""
     raw = store.read_entity("health_issues", entity_id)
     if raw is None:
         raise_not_found("Health issue")
+
     issue = _parse_health_issue(raw)
     related = _links_for_disease(issue.id)
     foods_include, foods_avoid = _food_links_for_health_issue(issue.id)
-    return issue.model_copy(update={
-        "related_symptoms": related,
-        "foods_to_include": foods_include,
-        "foods_to_avoid": foods_avoid,
-    })
+
+    return issue.model_copy(
+        update={
+            "related_symptoms": related,
+            "foods_to_include": foods_include,
+            "foods_to_avoid": foods_avoid,
+        }
+    )
 
 
 @router.post("", response_model=HealthIssue, status_code=201)
 def create_health_issue(payload: HealthIssuePayload) -> HealthIssue:
+    """Create a new health issue"""
     entity_id = payload.id or generate_health_issue_id(
         payload.name,
         store.list_entity_ids("health_issues"),
     )
+
     if store.read_entity("health_issues", entity_id) is not None:
         raise_conflict("Health issue already exists", entity_id)
 
     validate_health_issue_references(payload, store)
-    _ensure_questions_column_if_needed(payload.related_symptoms)
+    _ensure_questions_column_if_needed(payload)
 
     metadata = Metadata(version=1, last_updated=datetime.now(timezone.utc))
     health_issue = HealthIssue(
         id=entity_id,
         metadata=metadata,
-        **payload.model_dump(exclude={"id", "related_symptoms", "foods_to_include", "foods_to_avoid"}),
+        **payload.model_dump(
+            exclude={"id", "related_symptoms", "foods_to_include", "foods_to_avoid"}
+        ),
         related_symptoms=[],
         foods_to_include=[],
         foods_to_avoid=[],
     )
+
     store.create_entity(
         "health_issues",
         entity_id,
-        health_issue.model_dump(mode="json", exclude={"related_symptoms", "foods_to_include", "foods_to_avoid"}),
+        health_issue.model_dump(
+            mode="json",
+            exclude={"related_symptoms", "foods_to_include", "foods_to_avoid"},
+        ),
     )
+
     related = _replace_disease_links(entity_id, payload.related_symptoms)
     foods_include, foods_avoid = _replace_food_links(
-        entity_id, payload.foods_to_include, payload.foods_to_avoid
+        entity_id,
+        payload.foods_to_include,
+        payload.foods_to_avoid,
     )
-    return health_issue.model_copy(update={
-        "related_symptoms": related,
-        "foods_to_include": foods_include,
-        "foods_to_avoid": foods_avoid,
-    })
+
+    return health_issue.model_copy(
+        update={
+            "related_symptoms": related,
+            "foods_to_include": foods_include,
+            "foods_to_avoid": foods_avoid,
+        }
+    )
 
 
 @router.put("/{entity_id}", response_model=HealthIssue)
 def update_health_issue(entity_id: str, payload: HealthIssuePayload) -> HealthIssue:
+    """Update an existing health issue"""
     existing = store.read_entity("health_issues", entity_id)
     if existing is None:
         raise_not_found("Health issue")
+
     if payload.id and payload.id != entity_id:
         raise_bad_request("Health issue id cannot change")
 
     validate_health_issue_references(payload, store)
-    _ensure_questions_column_if_needed(payload.related_symptoms)
+    _ensure_questions_column_if_needed(payload)
 
     current = _parse_health_issue(existing)
     payload = preserve_rich_content(payload, current)
-    metadata = Metadata(version=current.metadata.version + 1, last_updated=datetime.now(timezone.utc))
+
+    metadata = Metadata(
+        version=current.metadata.version + 1,
+        last_updated=datetime.now(timezone.utc),
+    )
     health_issue = HealthIssue(
         id=entity_id,
         metadata=metadata,
-        **payload.model_dump(exclude={"id", "related_symptoms", "foods_to_include", "foods_to_avoid"}),
+        **payload.model_dump(
+            exclude={"id", "related_symptoms", "foods_to_include", "foods_to_avoid"}
+        ),
         related_symptoms=[],
         foods_to_include=[],
         foods_to_avoid=[],
     )
+
     store.update_entity(
         "health_issues",
         entity_id,
-        health_issue.model_dump(mode="json", exclude={"related_symptoms", "foods_to_include", "foods_to_avoid"}),
+        health_issue.model_dump(
+            mode="json",
+            exclude={"related_symptoms", "foods_to_include", "foods_to_avoid"},
+        ),
     )
+
     related = _replace_disease_links(entity_id, payload.related_symptoms)
     foods_include, foods_avoid = _replace_food_links(
-        entity_id, payload.foods_to_include, payload.foods_to_avoid
+        entity_id,
+        payload.foods_to_include,
+        payload.foods_to_avoid,
     )
-    return health_issue.model_copy(update={
-        "related_symptoms": related,
-        "foods_to_include": foods_include,
-        "foods_to_avoid": foods_avoid,
-    })
+
+    return health_issue.model_copy(
+        update={
+            "related_symptoms": related,
+            "foods_to_include": foods_include,
+            "foods_to_avoid": foods_avoid,
+        }
+    )
 
 
 @router.delete("/{entity_id}", response_model=DeleteResult)
 def delete_health_issue(entity_id: str) -> DeleteResult:
+    """Delete a health issue"""
     existing = store.read_entity("health_issues", entity_id)
     if existing is None:
         raise_not_found("Health issue")
+
     references = cleanup_health_issue_references(entity_id, store)
     store.delete_entity("health_issues", entity_id)
     return build_delete_result("Health issue", references)
