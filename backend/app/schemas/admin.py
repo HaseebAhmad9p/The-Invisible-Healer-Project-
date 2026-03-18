@@ -429,10 +429,13 @@ class Food(FoodPayload):
 # ============================================
 # HEALTH ISSUE
 # ============================================
+<<<<<<< HEAD
 
 # ============================================
 # HEALTH ISSUE
 # ============================================
+=======
+>>>>>>> b6b8999adaad6b6c5830b658e64f125a618992d4
 class HealthIssuePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
