@@ -281,9 +281,158 @@ class DiseaseSymptomLink(DiseaseSymptomLinkInput):
 
 
 # ============================================
+# FOOD CATEGORY (moved up so it's defined before Symptom/HealthIssue)
+# ============================================
+
+class FoodCategoryPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Optional[str] = None
+    name: str
+    description: Optional[str] = None
+    icon: Optional[str] = None
+    display_order: int = 0
+    status: FoodCategoryStatus = "active"
+
+    @field_validator("id")
+    @classmethod
+    def validate_id(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        if not value.startswith("fcat_"):
+            raise ValueError("id must start with 'fcat_'")
+        suffix = value.removeprefix("fcat_")
+        if not suffix or not ID_PATTERN.match(suffix):
+            raise ValueError("id must be lowercase and contain only letters, numbers, and underscores")
+        return value
+
+
+class FoodCategory(FoodCategoryPayload):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    metadata: Metadata
+
+
+# ============================================
+# FOOD (including link classes, moved up)
+# ============================================
+
+class NutritionalContext(BaseModel):
+    """Flexible nutritional properties for foods"""
+    model_config = ConfigDict(extra="allow")  # Allow extra fields for flexibility
+
+    high_sugar: Optional[bool] = None
+    low_sugar: Optional[bool] = None
+    inflammatory: Optional[bool] = None
+    anti_inflammatory: Optional[bool] = None
+    cooling: Optional[bool] = None
+    heating: Optional[bool] = None
+    high_fiber: Optional[bool] = None
+    high_protein: Optional[bool] = None
+    low_carb: Optional[bool] = None
+    antioxidant_rich: Optional[bool] = None
+    probiotic: Optional[bool] = None
+    prebiotic: Optional[bool] = None
+    hydrating: Optional[bool] = None
+    diuretic: Optional[bool] = None
+    acidic: Optional[bool] = None
+    alkaline: Optional[bool] = None
+
+
+class HealthIssueFoodLinkInput(BaseModel):
+    """Input for linking foods to health issues"""
+    model_config = ConfigDict(extra="forbid")
+
+    food_id: str
+    relationship_type: FoodRelationshipType
+    priority: int = Field(default=5, ge=1, le=10)
+    reason: Optional[str] = None
+    notes: Optional[str] = None
+    doc_html: Optional[str] = None
+    doc_text: Optional[str] = None
+
+
+class HealthIssueFoodLink(HealthIssueFoodLinkInput):
+    """Full link object with database fields"""
+    model_config = ConfigDict(extra="forbid")
+
+    id: Optional[str] = None
+    health_issue_id: str
+    created_at: Optional[datetime] = None
+
+
+class FoodSymptomLinkInput(BaseModel):
+    """Input for linking foods to symptoms"""
+    model_config = ConfigDict(extra="ignore")  # <-- changed from "forbid" to "ignore"
+
+    food_id: str
+    relationship_type: FoodRelationshipType
+    priority: int = Field(default=5, ge=1, le=10)
+    reason: Optional[str] = None
+    notes: Optional[str] = None
+    doc_html: Optional[str] = None
+    doc_text: Optional[str] = None
+
+
+class FoodSymptomLink(FoodSymptomLinkInput):
+    """Full link object with database fields"""
+    model_config = ConfigDict(extra="forbid")
+
+    id: Optional[str] = None
+    symptom_id: str
+    created_at: Optional[datetime] = None
+
+
+class FoodPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: Optional[str] = None
+    name: str
+    category_id: Optional[str] = None
+    overview: str
+    content_html: Optional[str] = None
+    content_text: Optional[str] = None
+    content_json: Optional[dict[str, Any]] = None
+    benefits: List[str] = Field(default_factory=list)
+    risks: List[str] = Field(default_factory=list)
+    nutritional_context: NutritionalContext = Field(default_factory=NutritionalContext)
+    preparation_tips: Optional[str] = None
+    serving_suggestions: Optional[str] = None
+    tags: List[str] = Field(default_factory=list)
+    aliases: List[str] = Field(default_factory=list)
+    image_url: Optional[str] = None
+    status: HealthIssueStatus = "draft"
+    linked_symptoms: List[FoodSymptomLinkInput] = Field(default_factory=list, description="Symptoms this food affects")
+
+    @field_validator("id")
+    @classmethod
+    def validate_id(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        if not value.startswith("food_"):
+            raise ValueError("id must start with 'food_'")
+        suffix = value.removeprefix("food_")
+        if not suffix or not ID_PATTERN.match(suffix):
+            raise ValueError("id must be lowercase and contain only letters, numbers, and underscores")
+        return value
+
+
+class Food(FoodPayload):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    metadata: Metadata
+    linked_symptoms: List[FoodSymptomLink] = Field(default_factory=list)
+
+
+# ============================================
 # HEALTH ISSUE
 # ============================================
 
+# ============================================
+# HEALTH ISSUE
+# ============================================
 class HealthIssuePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -306,7 +455,9 @@ class HealthIssuePayload(BaseModel):
     baseline_product_docs: List[BaselineProductDoc] = Field(default_factory=list)
     baseline_remedy_docs: List[BaselineRemedyDoc] = Field(default_factory=list)
     status: HealthIssueStatus = "draft"
+
     related_symptoms: List[DiseaseSymptomLinkInput] = Field(default_factory=list)
+    questions: List[EmbeddedQuestion] = Field(default_factory=list)
     foods_to_include: List["HealthIssueFoodLinkInput"] = Field(default_factory=list)
     foods_to_avoid: List["HealthIssueFoodLinkInput"] = Field(default_factory=list)
 
@@ -321,7 +472,7 @@ class HealthIssuePayload(BaseModel):
         if not suffix or not ID_PATTERN.match(suffix):
             raise ValueError("id must be lowercase and contain only letters, numbers, and underscores")
         return value
-
+    
 
 class HealthIssue(HealthIssuePayload):
     model_config = ConfigDict(extra="forbid")
@@ -331,7 +482,6 @@ class HealthIssue(HealthIssuePayload):
     related_symptoms: List[DiseaseSymptomLink] = Field(default_factory=list)
     foods_to_include: List["HealthIssueFoodLink"] = Field(default_factory=list)
     foods_to_avoid: List["HealthIssueFoodLink"] = Field(default_factory=list)
-
 
 # ============================================
 # CATEGORY
@@ -364,8 +514,8 @@ class SymptomPayload(BaseModel):
     baseline_priority: Optional[int] = None
     linked_products: List[SymptomProductLinkInfo] = Field(default_factory=list)
     linked_remedies: List[SymptomRemedyLinkInfo] = Field(default_factory=list)
-    foods_to_include: List["FoodSymptomLinkInput"] = Field(default_factory=list)
-    foods_to_avoid: List["FoodSymptomLinkInput"] = Field(default_factory=list)
+    foods_to_include: List[FoodSymptomLinkInput] = Field(default_factory=list)
+    foods_to_avoid: List[FoodSymptomLinkInput] = Field(default_factory=list)
 
     @field_validator("id")
     @classmethod
@@ -379,13 +529,14 @@ class SymptomPayload(BaseModel):
             raise ValueError("id must be lowercase and contain only letters, numbers, and underscores")
         return value
 
+
 class Symptom(SymptomPayload):
     model_config = ConfigDict(extra="ignore")
 
     id: str
     metadata: Metadata
-    foods_to_include: List["FoodSymptomLink"] = Field(default_factory=list)
-    foods_to_avoid: List["FoodSymptomLink"] = Field(default_factory=list)
+    foods_to_include: List[FoodSymptomLink] = Field(default_factory=list)
+    foods_to_avoid: List[FoodSymptomLink] = Field(default_factory=list)
 
 
 # ============================================
@@ -572,151 +723,6 @@ class Links(RootModel[List[dict]]):
 
 
 # ============================================
-# FOOD CATEGORY
-# ============================================
-
-class FoodCategoryPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    id: Optional[str] = None
-    name: str
-    description: Optional[str] = None
-    icon: Optional[str] = None
-    display_order: int = 0
-    status: FoodCategoryStatus = "active"
-
-    @field_validator("id")
-    @classmethod
-    def validate_id(cls, value: Optional[str]) -> Optional[str]:
-        if value is None:
-            return value
-        if not value.startswith("fcat_"):
-            raise ValueError("id must start with 'fcat_'")
-        suffix = value.removeprefix("fcat_")
-        if not suffix or not ID_PATTERN.match(suffix):
-            raise ValueError("id must be lowercase and contain only letters, numbers, and underscores")
-        return value
-
-
-class FoodCategory(FoodCategoryPayload):
-    model_config = ConfigDict(extra="forbid")
-
-    id: str
-    metadata: Metadata
-
-
-# ============================================
-# FOOD
-# ============================================
-
-class NutritionalContext(BaseModel):
-    """Flexible nutritional properties for foods"""
-    model_config = ConfigDict(extra="allow")  # Allow extra fields for flexibility
-
-    high_sugar: Optional[bool] = None
-    low_sugar: Optional[bool] = None
-    inflammatory: Optional[bool] = None
-    anti_inflammatory: Optional[bool] = None
-    cooling: Optional[bool] = None
-    heating: Optional[bool] = None
-    high_fiber: Optional[bool] = None
-    high_protein: Optional[bool] = None
-    low_carb: Optional[bool] = None
-    antioxidant_rich: Optional[bool] = None
-    probiotic: Optional[bool] = None
-    prebiotic: Optional[bool] = None
-    hydrating: Optional[bool] = None
-    diuretic: Optional[bool] = None
-    acidic: Optional[bool] = None
-    alkaline: Optional[bool] = None
-
-
-class HealthIssueFoodLinkInput(BaseModel):
-    """Input for linking foods to health issues"""
-    model_config = ConfigDict(extra="forbid")
-
-    food_id: str
-    relationship_type: FoodRelationshipType
-    priority: int = Field(default=5, ge=1, le=10)
-    reason: Optional[str] = None
-    notes: Optional[str] = None
-    doc_html: Optional[str] = None
-    doc_text: Optional[str] = None
-
-
-class HealthIssueFoodLink(HealthIssueFoodLinkInput):
-    """Full link object with database fields"""
-    model_config = ConfigDict(extra="forbid")
-
-    id: Optional[str] = None
-    health_issue_id: str
-    created_at: Optional[datetime] = None
-
-
-class FoodSymptomLinkInput(BaseModel):
-    """Input for linking foods to symptoms"""
-    model_config = ConfigDict(extra="forbid")
-
-    food_id: str
-    relationship_type: FoodRelationshipType
-    priority: int = Field(default=5, ge=1, le=10)
-    reason: Optional[str] = None
-    notes: Optional[str] = None
-    doc_html: Optional[str] = None
-    doc_text: Optional[str] = None
-
-
-class FoodSymptomLink(FoodSymptomLinkInput):
-    """Full link object with database fields"""
-    model_config = ConfigDict(extra="forbid")
-
-    id: Optional[str] = None
-    symptom_id: str
-    created_at: Optional[datetime] = None
-
-class FoodPayload(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    id: Optional[str] = None
-    name: str
-    category_id: Optional[str] = None
-    overview: str
-    content_html: Optional[str] = None
-    content_text: Optional[str] = None
-    content_json: Optional[dict[str, Any]] = None
-    benefits: List[str] = Field(default_factory=list)
-    risks: List[str] = Field(default_factory=list)
-    nutritional_context: NutritionalContext = Field(default_factory=NutritionalContext)
-    preparation_tips: Optional[str] = None
-    serving_suggestions: Optional[str] = None
-    tags: List[str] = Field(default_factory=list)
-    aliases: List[str] = Field(default_factory=list)
-    image_url: Optional[str] = None
-    status: HealthIssueStatus = "draft"
-    linked_symptoms: List[FoodSymptomLinkInput] = Field(default_factory=list, description="Symptoms this food affects")
-
-    @field_validator("id")
-    @classmethod
-    def validate_id(cls, value: Optional[str]) -> Optional[str]:
-        if value is None:
-            return value
-        if not value.startswith("food_"):
-            raise ValueError("id must start with 'food_'")
-        suffix = value.removeprefix("food_")
-        if not suffix or not ID_PATTERN.match(suffix):
-            raise ValueError("id must be lowercase and contain only letters, numbers, and underscores")
-        return value
-
-
-class Food(FoodPayload):
-    model_config = ConfigDict(extra="ignore")
-
-    id: str
-    metadata: Metadata
-    linked_symptoms: List[FoodSymptomLink] = Field(default_factory=list)
-
-
-# ============================================
 # BLOG POST
 # ============================================
 
@@ -801,7 +807,6 @@ class BlogPostPayload(BaseModel):
     @classmethod
     def validate_cover_url(cls, value: Optional[str]) -> Optional[str]:
         return validate_url(value, "cover_image_url")
-
 
 
 class BlogPost(BlogPostPayload):

@@ -24,6 +24,7 @@ Flow:
 - Adds LLM-generated qualifier question(s) for each option (product/remedy) BEFORE inclusion.
 - Does NOT spoil your existing logic (symptom confirmation, symptom questions, inclusion, followups, red flags, dedupe).
 - Keeps admin-configured prompts intact; qualifiers only appear when needed.
+- Stores symptom‑specific foods in session when moving to recommendations (for use in prescription preview and follow‑up).
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ from ....services.llm_service import llm_service
 from ..followup import find_entity_mentions
 from ..session_manager import get_session_manager
 from ..recommendation import get_recommendation_service
+from ..recommendation.data_fetchers import get_symptom_foods  # <-- ADDED
 from ..post_recomendation_service import handle_follow_up_question
 
 logger = logging.getLogger(__name__)
@@ -553,6 +555,33 @@ def _get_option_qualifiers(symptom: dict, option: dict) -> list[dict]:
 
 
 # -----------------------------------------------------------------------------
+# SYMPTOM FOODS STORAGE (NEW)
+# -----------------------------------------------------------------------------
+def _save_symptom_foods_to_session(session: dict) -> None:
+    """Fetch symptom‑specific foods and store them in session (as link dicts)."""
+    symptom = session.get("symptom") or {}
+    symptom_id = symptom.get("id")
+    if not symptom_id:
+        return
+
+    include_foods, avoid_foods = get_symptom_foods([symptom_id])
+
+    def _to_link(food: dict) -> dict:
+        link_data = food.get("_link_data", {})
+        return {
+            "food_id": food["id"],
+            "reason": link_data.get("reason"),
+            "notes": link_data.get("notes"),
+            "priority": link_data.get("priority", 5),
+            "doc_text": link_data.get("doc_text"),
+        }
+
+    session["foods_to_include"] = [_to_link(f) for f in include_foods]
+    session["foods_to_avoid"] = [_to_link(f) for f in avoid_foods]
+    logger.info(f"Saved {len(include_foods)} include and {len(avoid_foods)} avoid foods for symptom {symptom_id}")
+
+
+# -----------------------------------------------------------------------------
 # PROMPTS
 # -----------------------------------------------------------------------------
 def format_recommendations_llm(session: dict) -> str:
@@ -621,6 +650,8 @@ def get_next_step_prompt(session: dict) -> str:
                 return format_question_llm({"name": option.get("name")}, followups[fqidx])
 
     session["state"] = "recommendations"
+    # Save foods before showing recommendations
+    _save_symptom_foods_to_session(session)
     return format_recommendations_llm(session)
 
 
@@ -869,6 +900,8 @@ async def handle_symptom_case1(
 
         if not isinstance(queue, list) or oidx >= len(queue):
             session["state"] = "recommendations"
+            # Save foods before showing recommendations
+            _save_symptom_foods_to_session(session)
             bot_response = format_recommendations_llm(session)
         else:
             option = queue[oidx]
@@ -904,6 +937,8 @@ async def handle_symptom_case1(
 
         if not isinstance(queue, list) or oidx >= len(queue):
             session["state"] = "recommendations"
+            # Save foods before showing recommendations
+            _save_symptom_foods_to_session(session)
             bot_response = format_recommendations_llm(session)
         else:
             option = queue[oidx]

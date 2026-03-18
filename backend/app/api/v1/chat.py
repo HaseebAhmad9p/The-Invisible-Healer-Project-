@@ -30,6 +30,7 @@ from ...services.chat.recommendation import get_recommendation_service
 from ...services.chat.greeting_service import is_pure_greeting, greeting_reply_for_state
 from ...services.chat.flow_dispatcher import dispatch_chat
 from ...services.storage.supabase_store import get_supabase_store
+from ...services.chat.recommendation.data_fetchers import get_symptom_foods
 
 router = APIRouter(tags=["chat"])
 logger = logging.getLogger(__name__)
@@ -563,6 +564,19 @@ def get_prescription_preview(
     track = session.get("case_1_track", "health_issue")
     logger.info(f"Prescription preview: session {session_id}, track = {track}")
 
+    # ------------------------------------------------------------------------
+    # For info‑only flows (product, remedy, food), there is no prescription.
+    # Return a not‑ready response early.
+    # ------------------------------------------------------------------------
+    if track in {"product", "remedy", "food"}:
+        logger.info(f"Prescription preview called for {track} flow – returning not ready")
+        return HealthIssuePrescriptionResponse(
+            flow="health_issue",  # placeholder, frontend only uses ready flag and notice
+            session_id=session_id,
+            ready=False,
+            notice=f"This session is in {track} mode, which does not generate a prescription. Please ask your question about the {track}."
+        )
+
     state = session.get("state", "initial")
     assessment_ready = state in {"recommendations", "follow_up"}
 
@@ -893,10 +907,44 @@ def get_prescription_preview(
             )
         )
 
-    foods_to_include_links = health_issue.get("foods_to_include") or []
-    foods_to_avoid_links = health_issue.get("foods_to_avoid") or []
-    foods_to_include = _build_food_preview(orchestrator, foods_to_include_links)
-    foods_to_avoid = _build_food_preview(orchestrator, foods_to_avoid_links)
+    # ---- Foods handling ----
+    # For health issue flow, use health issue foods (already loaded)
+    foods_to_include = []
+    foods_to_avoid = []
+
+    if track == "health_issue":
+        foods_to_include_links = health_issue.get("foods_to_include") or []
+        foods_to_avoid_links = health_issue.get("foods_to_avoid") or []
+        foods_to_include = _build_food_preview(orchestrator, foods_to_include_links)
+        foods_to_avoid = _build_food_preview(orchestrator, foods_to_avoid_links)
+    else:  # symptom flow
+        symptom = session.get("symptom") or (session.get("confirmed_symptoms")[0] if session.get("confirmed_symptoms") else {})
+        symptom_id = symptom.get("id")
+        if symptom_id:
+            include_foods, avoid_foods = get_symptom_foods([symptom_id])
+            # Convert to link format expected by _build_food_preview
+            include_links = [
+                {
+                    "food_id": f["id"],
+                    "reason": f.get("_link_data", {}).get("reason"),
+                    "notes": f.get("_link_data", {}).get("notes"),
+                    "priority": f.get("_link_data", {}).get("priority", 5),
+                    "doc_text": f.get("_link_data", {}).get("doc_text"),
+                }
+                for f in include_foods
+            ]
+            avoid_links = [
+                {
+                    "food_id": f["id"],
+                    "reason": f.get("_link_data", {}).get("reason"),
+                    "notes": f.get("_link_data", {}).get("notes"),
+                    "priority": f.get("_link_data", {}).get("priority", 5),
+                    "doc_text": f.get("_link_data", {}).get("doc_text"),
+                }
+                for f in avoid_foods
+            ]
+            foods_to_include = _build_food_preview(orchestrator, include_links)
+            foods_to_avoid = _build_food_preview(orchestrator, avoid_links)
 
     recommendation_text: str | None = None
     try:

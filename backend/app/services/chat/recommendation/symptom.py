@@ -16,7 +16,7 @@ from .base import (
     pick_higher_dosage,
     question_product_decisions_by_symptom,
 )
-from .data_fetchers import get_symptom_foods, get_red_flags_by_ids   # new import
+from .data_fetchers import get_symptom_foods, get_red_flags_by_ids
 
 logger = logging.getLogger(__name__)
 
@@ -211,14 +211,14 @@ def _build_symptom_foods(symptom_id: str) -> dict[str, list[dict]]:
             link_data = f.get("_link_data", {})
             result.append(
                 {
-                    "food_id": f.get("id"),
-                    "food_name": to_text(f.get("name")),
-                    "reason": to_text(link_data.get("reason")) or to_text(f.get("overview")),
-                    "notes": to_text(f.get("notes")),
+                    "id": f.get("id"),
+                    "name": to_text(f.get("name")),
+                    "image_url": f.get("image_url"),
                     "priority": link_data.get("priority", 5),
-                    "food_overview": to_text(f.get("overview") or f.get("content_text")),
-                    "benefits": f.get("benefits") or [],
-                    "risks": f.get("risks") or [],
+                    "short_reason": to_text(link_data.get("reason")) or to_text(f.get("overview")),
+                    "notes": to_text(link_data.get("notes")),
+                    "library_path": f"/foods/{f.get('id')}" if f.get("id") else None,
+                    "relationship_doc": to_text(link_data.get("doc_text")),
                 }
             )
         return result

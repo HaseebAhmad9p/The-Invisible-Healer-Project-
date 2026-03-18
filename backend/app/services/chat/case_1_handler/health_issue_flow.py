@@ -1,7 +1,7 @@
 """
 Health Issue flow (Case 1).
 
-This file is the old `case1_handler.py` moved into:
+This file is the old case1_handler.py moved into:
     backend/app/services/chat/case_1_hanlder/health_issue_flow.py
 
 Handles the conversation flow when user knows their health condition (Health Issue).
@@ -26,7 +26,7 @@ _RE_EMERGENCY = re.compile(
     r"chest pain|fainting|passed out|blue lips|confusion|seizure|severe headache|high fever)\b",
     re.IGNORECASE,
 )
-_RE_QUESTION_PLACEHOLDER_NAME = re.compile(r"^question[\s_-]*\d*$", re.IGNORECASE)
+RE_QUESTION_PLACEHOLDER_NAME = re.compile(r"^question[\s-]\d$", re.IGNORECASE)
 
 
 def _clean_text(value: object) -> str:
@@ -82,13 +82,14 @@ def _sanitize_branch_products(branch: dict, question_text: str, answer_value: ob
 
 def _record_question_products(
     session: dict,
-    symptom: dict,
+    entity: dict,
+    entity_type: str,  # "health_issue" or "symptom"
     question: dict,
     parsed_answer: dict,
     branch: dict,
 ) -> list[dict]:
-    symptom_id = _clean_text(symptom.get("id")) or "unknown"
-    symptom_name = _clean_text(symptom.get("name")) or "Unknown Symptom"
+    entity_id = _clean_text(entity.get("id")) or "unknown"
+    entity_name = _clean_text(entity.get("name")) or f"Unknown {entity_type}"
     question_id = _clean_text(question.get("id")) or "unknown_question"
     question_text = _clean_text(question.get("text"))
     answer_value = parsed_answer.get("value")
@@ -104,7 +105,8 @@ def _record_question_products(
         for item in existing
         if not (
             isinstance(item, dict)
-            and _clean_text(item.get("symptom_id")) == symptom_id
+            and _clean_text(item.get("entity_id")) == entity_id
+            and _clean_text(item.get("entity_type")) == entity_type
             and _clean_text(item.get("question_id")) == question_id
         )
     ]
@@ -112,8 +114,9 @@ def _record_question_products(
     for product in products:
         kept.append(
             {
-                "symptom_id": symptom_id,
-                "symptom_name": symptom_name,
+                "entity_id": entity_id,
+                "entity_name": entity_name,
+                "entity_type": entity_type,
                 "question_id": question_id,
                 "question_text": question_text,
                 "answer": answer_label,
@@ -128,7 +131,8 @@ def _record_question_products(
 
 def _record_question_decision_trace(
     session: dict,
-    symptom: dict,
+    entity: dict,
+    entity_type: str,
     question: dict,
     parsed_answer: dict,
     branch: dict,
@@ -142,8 +146,9 @@ def _record_question_decision_trace(
     answer_label = "yes" if answer_value is True else "no" if answer_value is False else "unknown"
     traces.append(
         {
-            "symptom_id": _clean_text(symptom.get("id")) or "unknown",
-            "symptom_name": _clean_text(symptom.get("name")) or "Unknown Symptom",
+            "entity_id": _clean_text(entity.get("id")) or "unknown",
+            "entity_name": _clean_text(entity.get("name")) or f"Unknown {entity_type}",
+            "entity_type": entity_type,
             "question_id": _clean_text(question.get("id")) or "unknown_question",
             "question_text": _clean_text(question.get("text")),
             "answer": answer_label,
@@ -158,10 +163,10 @@ def _record_question_decision_trace(
 
 def _resolve_next_question_position(question_idx: int, questions: list[dict], branch: dict) -> tuple[bool, int]:
     """
-    Return (advance_to_next_symptom, next_question_index).
+    Return (advance_to_next_section, next_question_index).
 
     Decision rules:
-    - stop_questions=true OR ask_next=false => stop current symptom questions.
+    - stop_questions=true OR ask_next=false => stop current question section.
     - next_question_id (if valid and not self-reference) => jump there.
     - otherwise continue sequentially.
     """
@@ -241,9 +246,9 @@ def _detect_red_flag_message(user_message: str, session: dict) -> str | None:
     return None
 
 
-def format_question_llm(symptom: dict, question: dict) -> str:
+def format_question_llm(entity: dict, question: dict) -> str:
     """Format a follow-up question from configured text (minimal/no LLM rewriting)."""
-    symptom_name = _clean_text(symptom.get("name")) or "this symptom"
+    entity_name = _clean_text(entity.get("name")) or "this item"
     question_text = _clean_text(question.get("text"))
     question_type = _clean_text(question.get("type")) or "free_text"
     options = question.get("options", []) or []
@@ -265,8 +270,8 @@ def format_question_llm(symptom: dict, question: dict) -> str:
 
     # Defensive fallback when a question row is incomplete.
     return llm_service.rephrase_followup_question(
-        symptom_name=symptom_name,
-        question_text=f"Can you tell me more about your {symptom_name}?",
+        symptom_name=entity_name,
+        question_text=f"Can you tell me more about your {entity_name}?",
         question_type=question_type,
         options=options,
     )
@@ -293,7 +298,7 @@ def get_next_symptom_question_llm(session: dict) -> str:
         # For synthetic question nodes, skip the symptom-confirmation step and ask configured question directly.
         questions = next_symptom.get("questions", []) or []
         if questions and _is_question_placeholder_symptom(next_symptom):
-            session["state"] = "asking_questions"
+            session["state"] = "asking_symptom_questions"
             session["current_question_index"] = 0
             return format_question_llm(next_symptom, questions[0])
 
@@ -314,7 +319,7 @@ def format_recommendations_llm(session: dict) -> str:
     condition_name = health_issue.get("name", "your condition")
     return (
         "Please wait while I am going to suggest your prescription.\n\n"
-        f"Preparing recommendations for **{condition_name}**…"
+        f"Preparing recommendations for *{condition_name}*…"
     )
 
 
@@ -347,7 +352,7 @@ async def handle_case1(
     logger.info(f"Case 1 state: {state}")
 
     # Red-flag detection during intake/questioning
-    if state in {"initial", "checking_symptom", "asking_questions"}:
+    if state in {"initial", "checking_symptom", "asking_health_issue_questions", "asking_symptom_questions"}:
         red_flag_msg = _detect_red_flag_message(user_message, session)
         if red_flag_msg:
             bot_response = red_flag_msg
@@ -361,24 +366,106 @@ async def handle_case1(
             session["health_issue"] = health_issue
             session["health_issue_id"] = health_issue.get("id")
 
-            symptoms = health_issue_service.get_symptoms(health_issue["id"])
+            # Check if health issue has its own questions
+            health_issue_questions = health_issue.get("questions") or []
+            if health_issue_questions:
+                session["health_issue_questions"] = health_issue_questions
+                session["current_health_issue_question_index"] = 0
+                session["state"] = "asking_health_issue_questions"
+                first_question = health_issue_questions[0]
+                bot_response = format_question_llm(health_issue, first_question)
+            else:
+                # No health issue questions, proceed to symptoms
+                symptoms = health_issue_service.get_symptoms(health_issue["id"])
+                session["symptoms_to_check"] = symptoms
+                session["current_symptom_index"] = 0
+                if "confirmed_symptoms" not in session:
+                    session["confirmed_symptoms"] = []
+
+                if symptoms:
+                    session["state"] = "checking_symptom"
+                    bot_response = get_next_symptom_question_llm(session)
+                else:
+                    session["state"] = "recommendations"
+                    bot_response = format_recommendations_llm(session)
+        else:
+            bot_response = (
+                "I couldn't find that condition in my database. Could you try describing it differently?\n\n"
+                'For example: "cold", "headache", "allergies", "flu"'
+            )
+
+    # New state: asking health issue questions
+    elif not bot_response and state == "asking_health_issue_questions":
+        health_issue = session.get("health_issue") or {}
+        questions = session.get("health_issue_questions") or []
+        question_idx = session.get("current_health_issue_question_index", 0)
+
+        if question_idx < len(questions):
+            question = questions[question_idx]
+            question_id = question.get("id", f"hi_q{question_idx}")
+            question_type = question.get("type", "free_text")
+            options = question.get("options", [])
+
+            parsed_answer = llm_service.parse_answer(user_message, question_type, options)
+
+            if parsed_answer.get("needs_clarification"):
+                bot_response = format_question_llm(health_issue, question)
+            else:
+                # Record answer under health issue ID
+                hi_id = _clean_text(health_issue.get("id")) or "health_issue"
+                session["answers"].setdefault(hi_id, {})
+                session["answers"][hi_id][question_id] = parsed_answer
+
+                branch = _resolve_question_branch(question, parsed_answer)
+                branch_products = _record_question_products(
+                    session=session,
+                    entity=health_issue,
+                    entity_type="health_issue",
+                    question=question,
+                    parsed_answer=parsed_answer,
+                    branch=branch,
+                )
+                _record_question_decision_trace(
+                    session=session,
+                    entity=health_issue,
+                    entity_type="health_issue",
+                    question=question,
+                    parsed_answer=parsed_answer,
+                    branch=branch,
+                    branch_products=branch_products,
+                )
+
+                advance_next, next_qidx = _resolve_next_question_position(question_idx, questions, branch)
+
+                if not advance_next and next_qidx < len(questions):
+                    session["current_health_issue_question_index"] = next_qidx
+                    next_question = questions[next_qidx]
+                    bot_response = format_question_llm(health_issue, next_question)
+                else:
+                    # Done with health issue questions – proceed to symptoms or recommendations
+                    symptoms = health_issue_service.get_symptoms(health_issue.get("id"))
+                    session["symptoms_to_check"] = symptoms
+                    session["current_symptom_index"] = 0
+                    if "confirmed_symptoms" not in session:
+                        session["confirmed_symptoms"] = []
+
+                    if symptoms:
+                        session["state"] = "checking_symptom"
+                        bot_response = get_next_symptom_question_llm(session)
+                    else:
+                        session["state"] = "recommendations"
+                        bot_response = format_recommendations_llm(session)
+        else:
+            # No more questions (should not happen)
+            symptoms = health_issue_service.get_symptoms(health_issue.get("id"))
             session["symptoms_to_check"] = symptoms
             session["current_symptom_index"] = 0
-
-            if "confirmed_symptoms" not in session:
-                session["confirmed_symptoms"] = []
-
             if symptoms:
                 session["state"] = "checking_symptom"
                 bot_response = get_next_symptom_question_llm(session)
             else:
                 session["state"] = "recommendations"
                 bot_response = format_recommendations_llm(session)
-        else:
-            bot_response = (
-                "I couldn't find that condition in my database. Could you try describing it differently?\n\n"
-                'For example: "cold", "headache", "allergies", "flu"'
-            )
 
     elif not bot_response and state == "checking_symptom":
         symptoms = session.get("symptoms_to_check", [])
@@ -407,7 +494,7 @@ async def handle_case1(
 
                 questions = current_symptom.get("questions", []) or []
                 if questions:
-                    session["state"] = "asking_questions"
+                    session["state"] = "asking_symptom_questions"
                     session["current_question_index"] = 0
                     first_question = questions[0]
                     bot_response = format_question_llm(current_symptom, first_question)
@@ -419,7 +506,7 @@ async def handle_case1(
                 session["current_symptom_index"] = symptom_idx + 1
                 bot_response = get_next_symptom_question_llm(session)
 
-    elif not bot_response and state == "asking_questions":
+    elif not bot_response and state == "asking_symptom_questions":
         symptoms = session.get("symptoms_to_check", [])
         symptom_idx = session.get("current_symptom_index", 0)
         question_idx = session.get("current_question_index", 0)
@@ -448,14 +535,16 @@ async def handle_case1(
                     branch = _resolve_question_branch(question, parsed_answer)
                     branch_products = _record_question_products(
                         session=session,
-                        symptom=current_symptom,
+                        entity=current_symptom,
+                        entity_type="symptom",
                         question=question,
                         parsed_answer=parsed_answer,
                         branch=branch,
                     )
                     _record_question_decision_trace(
                         session=session,
-                        symptom=current_symptom,
+                        entity=current_symptom,
+                        entity_type="symptom",
                         question=question,
                         parsed_answer=parsed_answer,
                         branch=branch,

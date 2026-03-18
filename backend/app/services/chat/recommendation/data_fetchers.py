@@ -33,7 +33,7 @@ def get_symptom_foods(symptom_ids: list[str]) -> tuple[list[dict], list[dict]]:
     """
     Get foods that help or worsen specific symptoms.
     Returns (helping_foods, worsening_foods).
-    Uses a junction table (e.g., food_symptom_links, symptom_foods) to fetch links.
+    Uses a junction table (e.g., symptom_foods) to fetch links.
     """
     print(f"DEBUG get_symptom_foods: symptom_ids = {symptom_ids}")
 
@@ -47,7 +47,7 @@ def get_symptom_foods(symptom_ids: list[str]) -> tuple[list[dict], list[dict]]:
         "food_symptoms",
         "symptom_food_links",
         "food_linked_symptoms",
-        "symptom_foods",  # <-- ADDED
+        "symptom_foods",  # primary table
     ]
 
     store = get_supabase_store()
@@ -66,7 +66,7 @@ def get_symptom_foods(symptom_ids: list[str]) -> tuple[list[dict], list[dict]]:
             # Attempt to query the table for the given symptom_ids
             response = (
                 store.client.table(table)
-                .select("food_id, relationship_type, reason, priority")
+                .select("food_id, relationship_type, reason, priority, notes, doc_text")
                 .in_("symptom_id", symptom_ids)
                 .execute()
             )
@@ -104,20 +104,24 @@ def get_symptom_foods(symptom_ids: list[str]) -> tuple[list[dict], list[dict]]:
         food_copy["_link_data"] = {
             "reason": _clean_text(link.get("reason")),
             "priority": _normalize_priority(link.get("priority"), 5),
+            "notes": _clean_text(link.get("notes")),
+            "doc_text": _clean_text(link.get("doc_text")),
         }
 
         rel_type = _clean_text(link.get("relationship_type")).lower()
         print(f"DEBUG get_symptom_foods: link for food {food_id}, relationship_type = {rel_type}")
 
-        # Adjust condition based on your actual relationship_type values (e.g., 'helps', 'include')
-        if rel_type == "helps":  # change to "include" if you use that
+        # Use 'helps' for include, 'worsens' for avoid
+        if rel_type == "helps":
             if food_copy["id"] not in [f["id"] for f in helping_foods]:
                 helping_foods.append(food_copy)
                 print(f"DEBUG get_symptom_foods: added {food_id} to helping_foods")
-        else:
+        elif rel_type == "worsens":
             if food_copy["id"] not in [f["id"] for f in worsening_foods]:
                 worsening_foods.append(food_copy)
                 print(f"DEBUG get_symptom_foods: added {food_id} to worsening_foods")
+        else:
+            print(f"DEBUG get_symptom_foods: unknown relationship_type {rel_type}, skipping")
 
     helping_foods.sort(key=lambda x: _normalize_priority(x.get("_link_data", {}).get("priority"), 5))
     worsening_foods.sort(key=lambda x: _normalize_priority(x.get("_link_data", {}).get("priority"), 5))

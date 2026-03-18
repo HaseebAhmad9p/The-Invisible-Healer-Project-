@@ -402,7 +402,7 @@ const SymptomsPage = () => {
         adminApi.listCategories(),
         adminApi.listProducts(),
         adminApi.listRemedies(),
-        adminApi.listFoods(), // Ensure this method exists
+        adminApi.listFoods(),
       ]);
       setSymptoms(symptomData);
       setCategories(categoryData);
@@ -444,7 +444,6 @@ const SymptomsPage = () => {
       baseline_priority: symptom.baseline_priority,
       linked_products: symptom.linked_products ?? [],
       linked_remedies: symptom.linked_remedies ?? [],
-      // Use type assertion to bypass missing fields in Symptom type
       foods_to_include: (symptom as any).foods_to_include ?? [],
       foods_to_avoid: (symptom as any).foods_to_avoid ?? [],
     });
@@ -605,7 +604,6 @@ const SymptomsPage = () => {
           baseline_priority: saved.baseline_priority,
           linked_products: saved.linked_products ?? [],
           linked_remedies: saved.linked_remedies ?? [],
-          // Use type assertion when reading from saved symptom
           foods_to_include: (saved as any).foods_to_include ?? [],
           foods_to_avoid: (saved as any).foods_to_avoid ?? [],
         });

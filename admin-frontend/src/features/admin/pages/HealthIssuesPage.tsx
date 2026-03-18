@@ -164,9 +164,10 @@ const createRelatedSymptom = (): DiseaseSymptomLinkInput => ({
   doc_remedy_chunks: [],
 });
 
-type FormErrors = Partial<Record<keyof HealthIssuePayload, string>>;
+// Extend the FormErrors type to allow dynamic question errors
+type FormErrors = Partial<Record<keyof HealthIssuePayload | string, string>>;
 
-const FIELD_LABELS: Partial<Record<keyof HealthIssuePayload, string>> = {
+const FIELD_LABELS: Record<string, string> = {
   name: "Name",
   category_id: "Category",
   overview: "Overview",
@@ -195,6 +196,7 @@ type HealthIssueFormState = {
   baseline_product_docs: BaselineProductDoc[];
   baseline_remedy_docs: BaselineRemedyDoc[];
   status: HealthIssueStatus;
+  questions: EmbeddedQuestion[];
   related_symptoms: DiseaseSymptomLinkInput[];
   foods_to_include: HealthIssueFoodLinkInput[];
   foods_to_avoid: HealthIssueFoodLinkInput[];
@@ -220,6 +222,7 @@ const createEmptyForm = (): HealthIssueFormState => ({
   baseline_product_docs: [],
   baseline_remedy_docs: [],
   status: "draft",
+  questions: [],
   related_symptoms: [],
   foods_to_include: [],
   foods_to_avoid: [],
@@ -232,6 +235,365 @@ const createFoodLink = (): HealthIssueFoodLinkInput => ({
   reason: "",
 });
 
+/** Dialog for editing health issue top-level questions */
+const HealthIssueQuestionsDialog = ({
+  open,
+  healthIssueName,
+  initialQuestions,
+  products,
+  onSave,
+  onClose,
+}: {
+  open: boolean;
+  healthIssueName: string;
+  initialQuestions: EmbeddedQuestion[];
+  products: Product[];
+  onSave: (questions: EmbeddedQuestion[]) => void;
+  onClose: () => void;
+}) => {
+  type BranchKey = "on_yes" | "on_no";
+
+  const [questions, setQuestions] = useState<EmbeddedQuestion[]>(normalizeQuestions(initialQuestions));
+
+  useEffect(() => {
+    setQuestions(normalizeQuestions(initialQuestions));
+  }, [open, initialQuestions]);
+
+  const addQuestion = () => {
+    setQuestions((prev) => [...prev, createEmptyQuestion(prev.length)]);
+  };
+
+  const updateQuestion = (index: number, patch: Partial<EmbeddedQuestion>) => {
+    setQuestions((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
+  };
+
+  const removeQuestion = (index: number) => {
+    setQuestions((prev) => normalizeQuestions(prev.filter((_, idx) => idx !== index)));
+  };
+
+  const updateBranch = (index: number, branchKey: BranchKey, patch: Partial<QuestionFlowDecision>) => {
+    setQuestions((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        const current = item[branchKey] ?? {};
+        const nextBranch: QuestionFlowDecision = { ...current, ...patch };
+        return { ...item, [branchKey]: nextBranch };
+      }),
+    );
+  };
+
+  const addBranchProduct = (index: number, branchKey: BranchKey) => {
+    setQuestions((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        const current = item[branchKey] ?? {};
+        const nextProducts = [
+          ...(current.products ?? []),
+          { product_id: "", dosage: "", reason: "" } satisfies QuestionProductDecision,
+        ];
+        return { ...item, [branchKey]: { ...current, products: nextProducts } };
+      }),
+    );
+  };
+
+  const updateBranchProduct = (
+    index: number,
+    branchKey: BranchKey,
+    productIndex: number,
+    patch: Partial<QuestionProductDecision>,
+  ) => {
+    setQuestions((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        const current = item[branchKey] ?? {};
+        const nextProducts = (current.products ?? []).map((product, pIdx) =>
+          pIdx === productIndex ? { ...product, ...patch } : product,
+        );
+        return { ...item, [branchKey]: { ...current, products: nextProducts } };
+      }),
+    );
+  };
+
+  const removeBranchProduct = (index: number, branchKey: BranchKey, productIndex: number) => {
+    setQuestions((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        const current = item[branchKey] ?? {};
+        const nextProducts = (current.products ?? []).filter((_, pIdx) => pIdx !== productIndex);
+        return { ...item, [branchKey]: { ...current, products: nextProducts } };
+      }),
+    );
+  };
+
+  const handleSave = () => {
+    onSave(normalizeQuestions(questions));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Health Issue Questions — {healthIssueName}</DialogTitle>
+          <DialogDescription>
+            These questions will be asked when users select this health issue. They help gather specific information about the condition.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-[hsl(var(--text-secondary))]">
+              Configure intake questions for this health issue.
+            </p>
+            <Button variant="outline" size="sm" onClick={addQuestion}>
+              + Add Question
+            </Button>
+          </div>
+
+          {questions.length === 0 ? (
+            <p className="text-sm text-[hsl(var(--text-tertiary))]">
+              No questions configured for this health issue.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {questions.map((question, index) => (
+                <div
+                  key={`${question.id}-${index}`}
+                  className="rounded-[12px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-3 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-[hsl(var(--text-primary))]">
+                      Question {index + 1}
+                    </span>
+                    <Button variant="outline" size="sm" onClick={() => removeQuestion(index)}>
+                      Remove
+                    </Button>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="md:col-span-2">
+                      <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Question Text *</label>
+                      <Input
+                        value={question.text}
+                        onChange={(event) => updateQuestion(index, { text: event.target.value })}
+                        placeholder="Enter the question"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Type</label>
+                      <Select
+                        value={question.type}
+                        onValueChange={(value: QuestionType) => updateQuestion(index, { type: value })}
+                      >
+                        <SelectTrigger className="h-10 rounded-[12px] border border-[hsl(var(--stroke-100))] bg-[hsl(var(--surface-600))]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {QUESTION_TYPES.map((type) => (
+                            <SelectItem key={type.value} value={type.value}>
+                              {type.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Help Text</label>
+                      <Input
+                        value={question.help_text || ""}
+                        onChange={(event) => updateQuestion(index, { help_text: event.target.value || undefined })}
+                        placeholder="Optional help text"
+                      />
+                    </div>
+
+                    {(question.type === "single_choice" || question.type === "multi_choice") && (
+                      <div className="md:col-span-2">
+                        <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">
+                          Options (one per line)
+                        </label>
+                        <Textarea
+                          value={(question.options || []).join("\n")}
+                          onChange={(event) =>
+                            updateQuestion(index, { options: parseQuestionOptions(event.target.value) })
+                          }
+                          className="min-h-[90px]"
+                          placeholder="Option 1&#10;Option 2"
+                        />
+                      </div>
+                    )}
+
+                    {(question.type === "duration" || question.type === "numeric") && (
+                      <div>
+                        <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Units</label>
+                        <Input
+                          value={question.units || ""}
+                          onChange={(event) => updateQuestion(index, { units: event.target.value || undefined })}
+                          placeholder="e.g. days, mg"
+                        />
+                      </div>
+                    )}
+
+                    <div className="md:col-span-2 space-y-3">
+                      <label className="block text-xs text-[hsl(var(--text-tertiary))]">Yes/No Branch Actions</label>
+
+                      {question.type !== "yes_no" ? (
+                        <p className="text-xs text-[hsl(var(--text-tertiary))] rounded-[10px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-600))] p-2">
+                          Set question type to <strong>Yes/No</strong> to configure branch actions.
+                        </p>
+                      ) : (
+                        <div className="grid gap-3 md:grid-cols-2">
+                          {([
+                            { key: "on_yes" as const, label: "When answer is YES" },
+                            { key: "on_no" as const, label: "When answer is NO" },
+                          ] as const).map(({ key, label }) => {
+                            const branch = question[key] ?? {};
+                            const branchProducts = branch.products ?? [];
+                            return (
+                              <div
+                                key={`${question.id}-${key}`}
+                                className="rounded-[12px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-600))] p-3 space-y-3"
+                              >
+                                <p className="text-xs font-medium text-[hsl(var(--text-secondary))]">{label}</p>
+
+                                <div className="flex flex-wrap items-center gap-4">
+                                  <label className="inline-flex items-center gap-2 text-xs text-[hsl(var(--text-secondary))]">
+                                    <Switch
+                                      checked={branch.ask_next !== false}
+                                      onCheckedChange={(checked) => updateBranch(index, key, { ask_next: checked })}
+                                    />
+                                    Ask next question
+                                  </label>
+                                  <label className="inline-flex items-center gap-2 text-xs text-[hsl(var(--text-secondary))]">
+                                    <Switch
+                                      checked={Boolean(branch.stop_questions)}
+                                      onCheckedChange={(checked) => updateBranch(index, key, { stop_questions: checked })}
+                                    />
+                                    Stop questions
+                                  </label>
+                                </div>
+
+                                <div>
+                                  <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Jump to question ID (optional)</label>
+                                  <Input
+                                    value={branch.next_question_id || ""}
+                                    onChange={(event) =>
+                                      updateBranch(index, key, {
+                                        next_question_id: event.target.value || undefined,
+                                      })
+                                    }
+                                    placeholder="e.g. q2"
+                                  />
+                                </div>
+
+                                <div className="space-y-2">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-xs text-[hsl(var(--text-tertiary))]">
+                                      Products to apply from this answer
+                                    </p>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => addBranchProduct(index, key)}
+                                    >
+                                      + Add Product
+                                    </Button>
+                                  </div>
+
+                                  {branchProducts.length === 0 ? (
+                                    <p className="text-xs text-[hsl(var(--text-tertiary))]">No products added for this branch.</p>
+                                  ) : (
+                                    <div className="space-y-2">
+                                      {branchProducts.map((decision, productIndex) => (
+                                        <div
+                                          key={`${question.id}-${key}-product-${productIndex}`}
+                                          className="rounded-[10px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-2 space-y-2"
+                                        >
+                                          <div className="flex items-center justify-between gap-2">
+                                            <div className="flex-1">
+                                              <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Product</label>
+                                              <Select
+                                                value={decision.product_id || "__none"}
+                                                onValueChange={(value) =>
+                                                  updateBranchProduct(index, key, productIndex, {
+                                                    product_id: value === "__none" ? "" : value,
+                                                  })
+                                                }
+                                              >
+                                                <SelectTrigger className="h-9 rounded-[10px] border border-[hsl(var(--stroke-100))] bg-[hsl(var(--surface-600))]">
+                                                  <SelectValue placeholder="Select product" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                  <SelectItem value="__none">Select product</SelectItem>
+                                                  {products.map((product) => (
+                                                    <SelectItem key={product.id} value={product.id}>
+                                                      {product.name}
+                                                    </SelectItem>
+                                                  ))}
+                                                </SelectContent>
+                                              </Select>
+                                            </div>
+                                            <Button
+                                              type="button"
+                                              size="sm"
+                                              variant="outline"
+                                              onClick={() => removeBranchProduct(index, key, productIndex)}
+                                            >
+                                              Remove
+                                            </Button>
+                                          </div>
+
+                                          <div className="grid gap-2 md:grid-cols-2">
+                                            <div>
+                                              <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Dosage</label>
+                                              <Input
+                                                value={decision.dosage || ""}
+                                                onChange={(event) =>
+                                                  updateBranchProduct(index, key, productIndex, {
+                                                    dosage: event.target.value || undefined,
+                                                  })
+                                                }
+                                                placeholder="Optional dosage override"
+                                              />
+                                            </div>
+                                            <div>
+                                              <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Reason</label>
+                                              <Input
+                                                value={decision.reason || ""}
+                                                onChange={(event) =>
+                                                  updateBranchProduct(index, key, productIndex, {
+                                                    reason: event.target.value || undefined,
+                                                  })
+                                                }
+                                                placeholder="Why selected from this answer"
+                                              />
+                                            </div>
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave}>Save Questions</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 /** Dialog for editing relationship documents on a symptom link */
 const SymptomDocDialog = ({
@@ -1255,6 +1617,7 @@ const HealthIssuesPage = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [docDialogIndex, setDocDialogIndex] = useState<number | null>(null);
   const [questionDialogIndex, setQuestionDialogIndex] = useState<number | null>(null);
+  const [healthIssueQuestionsOpen, setHealthIssueQuestionsOpen] = useState(false);
   const [symptomTemplateId, setSymptomTemplateId] = useState<string>("none");
   const [baselineProductDocId, setBaselineProductDocId] = useState<string | null>(null);
   const [baselineRemedyDocId, setBaselineRemedyDocId] = useState<string | null>(null);
@@ -1286,7 +1649,7 @@ const HealthIssuesPage = () => {
 
   const visibleErrors = useMemo(
     () =>
-      Object.entries(errors).filter(([, message]) => Boolean(message)) as [keyof HealthIssuePayload, string][],
+      Object.entries(errors).filter(([, message]) => Boolean(message)) as [string, string][],
     [errors],
   );
 
@@ -1367,10 +1730,14 @@ const HealthIssuesPage = () => {
     setSelectedId(null);
     setDocDialogIndex(null);
     setQuestionDialogIndex(null);
+    setHealthIssueQuestionsOpen(false);
     setSymptomTemplateId("none");
   };
 
   const handleEdit = (issue: HealthIssue) => {
+    // Create a copy of the issue with questions field (if it exists in the API response)
+    const issueWithQuestions = issue as HealthIssue & { questions?: EmbeddedQuestion[] };
+    
     setSelectedId(issue.id);
     setFormState({
       id: issue.id,
@@ -1392,6 +1759,7 @@ const HealthIssuesPage = () => {
       baseline_product_docs: issue.baseline_product_docs ?? [],
       baseline_remedy_docs: issue.baseline_remedy_docs ?? [],
       status: issue.status,
+      questions: normalizeQuestions(issueWithQuestions.questions ?? []),
       related_symptoms: issue.related_symptoms.map((link) => ({
         symptom_id: link.symptom_id,
         weight: link.weight,
@@ -1557,7 +1925,7 @@ const HealthIssuesPage = () => {
     }));
   };
 
-  const validateForm = (payload: HealthIssuePayload): FormErrors => {
+  const validateForm = (payload: any): FormErrors => {
     const nextErrors: FormErrors = {};
     if (!payload.name.trim()) {
       nextErrors.name = "Name is required";
@@ -1568,15 +1936,77 @@ const HealthIssuesPage = () => {
     if (!payload.overview.trim()) {
       nextErrors.overview = "Overview is required";
     }
+
+    // Validate health issue questions
+    const validQuestionIdPattern = /^q[0-9a-z_]*$/;
+    const knownProductIds = new Set(products.map((product) => product.id));
+    
+    if (payload.questions && Array.isArray(payload.questions)) {
+      for (let questionIndex = 0; questionIndex < payload.questions.length; questionIndex += 1) {
+        const question = payload.questions[questionIndex];
+        if (!question) continue;
+        
+        if (!question.text?.trim()) {
+          nextErrors[`questions_${questionIndex}`] = `Question text is required (question ${questionIndex + 1})`;
+          break;
+        }
+        
+        if (
+          (question.type === "single_choice" || question.type === "multi_choice") &&
+          (!question.options || question.options.length < 2)
+        ) {
+          nextErrors[`questions_${questionIndex}`] = `Choice questions need at least 2 options (question ${questionIndex + 1})`;
+          break;
+        }
+
+        const branchChecks: Array<{ label: "YES" | "NO"; branch?: QuestionFlowDecision }> = [
+          { label: "YES", branch: question.on_yes },
+          { label: "NO", branch: question.on_no },
+        ];
+
+        for (const { label, branch } of branchChecks) {
+          if (!branch) continue;
+
+          const nextQuestionId = branch.next_question_id?.trim();
+          if (nextQuestionId && !validQuestionIdPattern.test(nextQuestionId)) {
+            nextErrors[`questions_${questionIndex}`] = `Invalid next question id in ${label} branch (question ${questionIndex + 1}). Use format like q2`;
+            break;
+          }
+
+          const branchProducts = branch.products ?? [];
+          for (let branchProductIndex = 0; branchProductIndex < branchProducts.length; branchProductIndex += 1) {
+            const branchProduct = branchProducts[branchProductIndex];
+            const productId = String(branchProduct.product_id ?? "").trim();
+            if (!productId) {
+              nextErrors[`questions_${questionIndex}`] = `Select a product in ${label} branch (question ${questionIndex + 1}, product ${branchProductIndex + 1})`;
+              break;
+            }
+            if (!knownProductIds.has(productId)) {
+              nextErrors[`questions_${questionIndex}`] = `Unknown product id "${productId}" in ${label} branch (question ${questionIndex + 1})`;
+              break;
+            }
+          }
+
+          if (nextErrors[`questions_${questionIndex}`]) {
+            break;
+          }
+        }
+
+        if (nextErrors[`questions_${questionIndex}`]) {
+          break;
+        }
+      }
+    }
+
     const missingRows = payload.related_symptoms
-      .map((link, index) => (!link.symptom_id ? index + 1 : null))
+      .map((link: any, index: number) => (!link.symptom_id ? index + 1 : null))
       .filter((value): value is number => value !== null);
     if (missingRows.length > 0) {
       nextErrors.related_symptoms = `Select a symptom for row${missingRows.length > 1 ? "s" : ""}: ${missingRows.join(", ")}`;
     }
     const duplicates = new Set<string>();
     const duplicateIds = new Set<string>();
-    payload.related_symptoms.forEach((link) => {
+    payload.related_symptoms.forEach((link: any) => {
       if (link.symptom_id) {
         if (duplicates.has(link.symptom_id)) {
           duplicateIds.add(link.symptom_id);
@@ -1587,13 +2017,11 @@ const HealthIssuesPage = () => {
     });
     if (duplicateIds.size > 0) {
       const duplicateRows = payload.related_symptoms
-        .map((link, index) => (link.symptom_id && duplicateIds.has(link.symptom_id) ? index + 1 : null))
+        .map((link: any, index: number) => (link.symptom_id && duplicateIds.has(link.symptom_id) ? index + 1 : null))
         .filter((value): value is number => value !== null);
       nextErrors.related_symptoms = `Each related symptom must be unique (duplicate row${duplicateRows.length > 1 ? "s" : ""}: ${duplicateRows.join(", ")})`;
     }
     if (!nextErrors.related_symptoms) {
-      const validQuestionIdPattern = /^q[0-9a-z_]*$/;
-      const knownProductIds = new Set(products.map((product) => product.id));
       for (let rowIndex = 0; rowIndex < payload.related_symptoms.length; rowIndex += 1) {
         const link = payload.related_symptoms[rowIndex];
         const questions = link.questions ?? [];
@@ -1662,9 +2090,10 @@ const HealthIssuesPage = () => {
       .map((value) => value.trim())
       .filter(Boolean);
 
-    const payload: HealthIssuePayload = {
+    const payload: any = {
       ...formState,
       aliases,
+      questions: formState.questions,
     };
 
     const validationErrors = validateForm(payload);
@@ -1677,13 +2106,14 @@ const HealthIssuesPage = () => {
     setIsSaving(true);
     try {
       if (isEditing && selectedId) {
-        const updated = await adminApi.updateHealthIssue(selectedId, payload);
+        const updated = await adminApi.updateHealthIssue(selectedId, payload as HealthIssuePayload);
         setHealthIssues((prev) => prev.map((issue) => (issue.id === updated.id ? updated : issue)));
         toast("Saved");
       } else {
-        const created = await adminApi.createHealthIssue(payload);
+        const created = await adminApi.createHealthIssue(payload as HealthIssuePayload);
         setHealthIssues((prev) => [...prev, created]);
         setSelectedId(created.id);
+        const createdWithQuestions = created as HealthIssue & { questions?: EmbeddedQuestion[] };
         setFormState({
           id: created.id,
           name: created.name,
@@ -1704,6 +2134,7 @@ const HealthIssuesPage = () => {
           baseline_product_docs: created.baseline_product_docs ?? [],
           baseline_remedy_docs: created.baseline_remedy_docs ?? [],
           status: created.status,
+          questions: normalizeQuestions(createdWithQuestions.questions ?? []),
           related_symptoms: created.related_symptoms.map((link) => ({
             symptom_id: link.symptom_id,
             weight: link.weight,
@@ -1905,11 +2336,20 @@ const HealthIssuesPage = () => {
           <div className="rounded-[12px] border border-[hsl(var(--danger))] bg-[hsl(var(--surface-700))] p-3">
             <p className="text-sm font-medium text-[hsl(var(--danger))]">Please fix these fields:</p>
             <ul className="mt-2 space-y-1 text-xs text-[hsl(var(--danger))]">
-              {visibleErrors.map(([field, message]) => (
-                <li key={field}>
-                  • {FIELD_LABELS[field] ?? field}: {message}
-                </li>
-              ))}
+              {visibleErrors.map(([field, message]) => {
+                // Format the field name for display
+                let displayField = field;
+                if (field.startsWith('questions_')) {
+                  displayField = `Question ${field.split('_')[1]}`;
+                } else {
+                  displayField = FIELD_LABELS[field] ?? field;
+                }
+                return (
+                  <li key={field}>
+                    • {displayField}: {message}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
@@ -2020,6 +2460,49 @@ const HealthIssuesPage = () => {
             placeholder="Explain possible causes or reasons a person might have this condition..."
             className="min-h-[120px] bg-[hsl(var(--surface-600))] rounded-[12px] border-[hsl(var(--stroke-100))]"
           />
+        </div>
+
+        {/* Health Issue Questions Section */}
+        <div className="space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h4 className="text-[18px] font-semibold text-[hsl(var(--text-primary))]">Health Issue Questions</h4>
+              <p className="text-xs text-[hsl(var(--text-tertiary))]">
+                Questions to ask users when they select this health issue. These help gather specific information about their condition.
+              </p>
+            </div>
+            <Button 
+              variant="outline" 
+              onClick={() => setHealthIssueQuestionsOpen(true)}
+            >
+              Manage Questions ({formState.questions.length})
+            </Button>
+          </div>
+          
+          {formState.questions.length > 0 && (
+            <div className="rounded-[12px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-3">
+              <p className="text-sm text-[hsl(var(--text-secondary))] mb-2">Question Summary:</p>
+              <ul className="space-y-1">
+                {formState.questions.slice(0, 3).map((q, idx) => (
+                  <li key={idx} className="text-xs text-[hsl(var(--text-tertiary))]">
+                    • {q.text} ({q.type})
+                  </li>
+                ))}
+                {formState.questions.length > 3 && (
+                  <li className="text-xs text-[hsl(var(--text-tertiary))]">
+                    • ...and {formState.questions.length - 3} more
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
+          
+          {/* Display question-specific errors */}
+          {Object.entries(errors)
+            .filter(([key]) => key.startsWith('questions_'))
+            .map(([key, message]) => (
+              <p key={key} className="text-xs text-[hsl(var(--danger))]">{message}</p>
+            ))}
         </div>
 
         {isEditing && selectedIssue && (
@@ -2426,6 +2909,20 @@ const HealthIssuesPage = () => {
       </div>
       )}
 
+      {healthIssueQuestionsOpen && (
+        <HealthIssueQuestionsDialog
+          open
+          healthIssueName={formState.name || "this health issue"}
+          initialQuestions={formState.questions}
+          products={products}
+          onSave={(questions) => {
+            setFormState((prev) => ({ ...prev, questions }));
+            setHealthIssueQuestionsOpen(false);
+          }}
+          onClose={() => setHealthIssueQuestionsOpen(false)}
+        />
+      )}
+
       {questionDialogIndex !== null && formState.related_symptoms[questionDialogIndex] && (
         <SymptomQuestionsDialog
           open
@@ -2568,16 +3065,16 @@ const HealthIssuesPage = () => {
         }}
       >
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete health issue</AlertDialogTitle>
-            <AlertDialogDescription>
+          <DialogHeader>
+            <DialogTitle>Delete health issue</DialogTitle>
+            <DialogDescription>
               This will permanently remove {deleteTarget?.name ?? "this entry"}. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
-          </AlertDialogFooter>
+          </DialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </AdminShell>

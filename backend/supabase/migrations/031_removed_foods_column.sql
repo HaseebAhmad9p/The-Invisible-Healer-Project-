@@ -1,0 +1,1 @@
+ALTER TABLE symptoms DROP COLUMN IF EXISTS foods_to_include, DROP COLUMN IF EXISTS foods_to_avoid;

@@ -10,9 +10,9 @@ Key points preserved/merged:
 - Newer unified flow identity from the second file:
     - We only allow case_type = NULL or 1 (never 2/3) to avoid Supabase CHECK constraint issues.
     - We use `case_1_track` as the single source of flow identity:
-        "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy"
+        "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy" | "food"
     - Backwards compatible reading of legacy `case_3_track` (mapped into case_1_track).
-- Supports symptom/product/remedy persisted ids + optional in-memory object reload.
+- Supports symptom/product/remedy/food persisted ids + optional in-memory object reload.
 - Preserves rebuilding logic:
     - followup_context rebuild for recommendations/follow_up (older file)
     - symptom option_queue rebuild when symptom_flow is active (newer file)
@@ -62,7 +62,7 @@ class SessionManager:
             "state": "initial",
 
             # Unified flow identity (case_1_handler)
-            # Values: "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy"
+            # Values: "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy" | "food"
             "case_1_track": None,
 
             # Legacy/back-compat (read-only; do not rely on it; do not write)
@@ -100,11 +100,13 @@ class SessionManager:
             "current_option_followup_index": 0,
             "selected_options": [],
 
-            # Product/remedy info mode (persisted IDs; objects in-memory)
+            # Product/remedy/food info mode (persisted IDs; objects in-memory)
             "product": None,  # in-memory only (reloaded via product_id)
             "product_id": None,
             "remedy": None,   # in-memory only (reloaded via remedy_id)
             "remedy_id": None,
+            "food": None,      # <-- NEW: in-memory only (reloaded via food_id)
+            "food_id": None,   # <-- NEW: persisted
 
             # Derived / in-memory only
             "option_queue": [],
@@ -146,7 +148,8 @@ class SessionManager:
 
     @staticmethod
     def _normalize_track(track_value) -> str | None:
-        allowed = {"health_issue", "derived_health_issue", "symptom", "product", "remedy"}
+        # Added "food" to allowed set
+        allowed = {"health_issue", "derived_health_issue", "symptom", "product", "remedy", "food"}
         t = (track_value or "").strip()
         return t if t in allowed else None
 
@@ -285,6 +288,7 @@ class SessionManager:
 
                     "product_id": None,
                     "remedy_id": None,
+                    "food_id": None,   # <-- NEW
 
                     # Follow-up persisted fields
                     "followup_turn_count": 0,
@@ -354,6 +358,8 @@ class SessionManager:
             "product_id": db_session.get("product_id"),
             "remedy": None,
             "remedy_id": db_session.get("remedy_id"),
+            "food": None,          # <-- NEW
+            "food_id": db_session.get("food_id"),  # <-- NEW
 
             "option_queue": [],
 
@@ -437,7 +443,7 @@ class SessionManager:
                 logger.warning("Could not rebuild option_queue for session %s: %s", session_id, exc)
                 session["option_queue"] = []
 
-        # Load product/remedy objects (in-memory)
+        # Load product/remedy/food objects (in-memory)
         if session.get("product_id"):
             prod = orchestrator.get_by_id("products", session["product_id"])
             if prod:
@@ -447,6 +453,11 @@ class SessionManager:
             rem = orchestrator.get_by_id("remedies", session["remedy_id"])
             if rem:
                 session["remedy"] = rem
+
+        if session.get("food_id"):   # <-- NEW
+            fd = orchestrator.get_by_id("foods", session["food_id"])
+            if fd:
+                session["food"] = fd
 
         # Load chat messages
         try:
@@ -553,6 +564,7 @@ class SessionManager:
 
                 "product_id": session.get("product_id"),
                 "remedy_id": session.get("remedy_id"),
+                "food_id": session.get("food_id"),   # <-- NEW
 
                 # Follow-up persisted fields
                 "followup_turn_count": int(session.get("followup_turn_count") or 0),

@@ -40,12 +40,13 @@ ENTITY_TABLE_MAP = {
     "categories": "categories",
     "red_flags": "red_flags",
     "foods": "foods",
+    "health_issue_foods": "health_issue_foods",
     "food_categories": "food_categories",
-    # Content & Professionals
     "blog_posts": "blog_posts",
     "videos": "videos",
     "doctors": "doctors",
     "consultation_requests": "consultation_requests",
+    "symptom_foods": "symptom_foods",   # <-- add this line
 }
 
 # Entity types that use timestamps (created_at/updated_at) instead of Metadata

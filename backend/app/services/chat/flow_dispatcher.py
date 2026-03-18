@@ -4,20 +4,21 @@ Flow Dispatcher (Pre-Router)
 Adds:
 - Track 4: Product Flow
 - Track 5: Remedy Flow
+- Track 6: Food Flow  (NEW)
 
 UPDATED (per your requirement):
 - There is NO case_3 in your project.
 - All flows live under case_1_handler.
 - We keep everything as case=1 and use session["case_1_track"] for ALL tracks:
-    "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy"
+    "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy" | "food"
 
 IMPORTANT:
 - I did NOT change health_issue / derived_health_issue / symptom logic.
 - I ONLY fixed remedy_flow routing so it works when the user types just "keto diet"
   (without needing "what is" or "?"), and improved remedy matching to match
   "Keto Diet" -> "Ketogenic Diet" etc.
-- Product flow routing is kept as-is (still gated behind info intent), per your
-  "don't change anything except remedy_flow" instruction.
+- Product flow routing is kept as-is (still gated behind info intent).
+- Food flow is added, following the same pattern as product/remedy flows.
 """
 
 from __future__ import annotations
@@ -42,10 +43,11 @@ from .case_1_handler.derived_health_issue_flow import (
 # Case 1 handlers (info mode flows also live here)
 from .case_1_handler.product_flow import handle_product_flow
 from .case_1_handler.remedy_flow import handle_remedy_flow
+from .case_1_handler.food_flow import handle_food_flow  # <-- NEW
 
 logger = logging.getLogger(__name__)
 
-Case1Track = Literal["health_issue", "derived_health_issue", "symptom", "product", "remedy"]
+Case1Track = Literal["health_issue", "derived_health_issue", "symptom", "product", "remedy", "food"]  # added "food"
 
 _RE_INFO_INTENT = re.compile(
     r"\b(what is|tell me about|information|details|ingredient|formulation|dose|dosage|how to use|"
@@ -85,9 +87,9 @@ def _looks_like_info_query(user_message: str) -> bool:
 
 def _looks_like_entity_only(user_message: str) -> bool:
     """
-    ✅ NEW (remedy-only usage): treat short non-question inputs as an entity name.
-    Example: "keto diet", "ginger tea", "black seed".
-    This is ONLY used to allow remedy routing without requiring "what is" or "?".
+    Treat short non-question inputs as an entity name.
+    Example: "keto diet", "spinach", "black seed".
+    Used to allow routing for remedies and foods without requiring "what is" or "?".
     """
     msg = re.sub(r"\s+", " ", (user_message or "").strip())
     if not msg:
@@ -126,6 +128,8 @@ def _clear_case_tracks(session: dict) -> None:
         "product_id",
         "remedy",
         "remedy_id",
+        "food",          # <-- NEW
+        "food_id",       # <-- NEW
     ):
         session.pop(k, None)
 
@@ -162,7 +166,7 @@ def _resolve_health_issue_from_message(user_message: str) -> dict | None:
 
 
 # -----------------------------------------------------------------------------
-# PRODUCT / REMEDY RESOLUTION (case_1 info mode flows)
+# PRODUCT / REMEDY / FOOD RESOLUTION (case_1 info mode flows)
 # -----------------------------------------------------------------------------
 def _resolve_product_from_message(user_message: str) -> dict | None:
     msg = (user_message or "").strip()
@@ -188,14 +192,14 @@ def _resolve_product_from_message(user_message: str) -> dict | None:
     return matched[0] if matched else None
 
 
-def _alias_strings(remedy: dict) -> list[str]:
+def _alias_strings(entity: dict) -> list[str]:
     """
     Collect alias-ish strings from common fields.
     Supports list[str] and str values.
     """
     vals: list[str] = []
     for key in ("synonyms", "patient_phrases", "aliases", "keywords", "tags"):
-        v = remedy.get(key)
+        v = entity.get(key)
         if isinstance(v, list):
             vals.extend([_clean_text(x) for x in v if _clean_text(x)])
         elif isinstance(v, str):
@@ -207,10 +211,7 @@ def _alias_strings(remedy: dict) -> list[str]:
 
 def _resolve_remedy_from_message(user_message: str) -> dict | None:
     """
-    ✅ FIXED (only remedy):
-    - Supports rem_* token match
-    - Supports entity mention match with alias fields
-    - Supports substring fallback: "keto diet" -> "ketogenic diet"
+    Supports rem_* token match, entity mention, and substring fallback.
     """
     msg = (user_message or "").strip()
     if not msg:
@@ -276,6 +277,75 @@ def _resolve_remedy_from_message(user_message: str) -> dict | None:
     return best
 
 
+def _resolve_food_from_message(user_message: str) -> dict | None:
+    """
+    NEW: Resolve a food from user message.
+    Supports food_* token match, entity mention, and substring fallback.
+    """
+    msg = (user_message or "").strip()
+    if not msg:
+        return None
+
+    foods = _dataset("foods")
+    if not foods:
+        return None
+
+    msg_l = msg.lower()
+
+    # 1) ID token match: food_xxx
+    m = re.search(r"\b(food_[a-z0-9_]+)\b", msg_l)
+    if m:
+        fid = m.group(1)
+        for f in foods:
+            if _clean_text(f.get("id")).lower() == fid:
+                return f
+
+    # 2) direct id substring mention
+    for f in foods:
+        fid = _clean_text(f.get("id"))
+        if fid and fid.lower() in msg_l:
+            return f
+
+    # 3) Entity mention match (name + aliases)
+    matched = find_entity_mentions(
+        msg,
+        foods,
+        name_keys=("name",),
+        alias_keys=("aliases", "tags", "keywords"),
+    )
+    if matched:
+        return matched[0]
+
+    # 4) Substring fallback
+    needle = re.sub(r"\s+", " ", msg_l).strip()
+    if not needle:
+        return None
+
+    best: dict | None = None
+    best_score = 0
+
+    for f in foods:
+        name = _clean_text(f.get("name") or f.get("title") or f.get("display_name")).lower()
+        aliases = [a.lower() for a in _alias_strings(f)]
+        haystack = [name] + aliases
+
+        for h in haystack:
+            h_norm = re.sub(r"\s+", " ", h).strip()
+            if not h_norm:
+                continue
+
+            if needle == h_norm:
+                return f
+
+            if needle in h_norm or h_norm in needle:
+                score = min(len(needle), len(h_norm))
+                if score > best_score:
+                    best_score = score
+                    best = f
+
+    return best
+
+
 def _prime_product_flow(session: dict, product: dict) -> None:
     _clear_case_tracks(session)
     session["case"] = 1
@@ -293,6 +363,17 @@ def _prime_remedy_flow(session: dict, remedy: dict) -> None:
     session["state"] = "initial"
     session["remedy_id"] = remedy.get("id")
     session["remedy"] = remedy
+    session.setdefault("answers", {})
+
+
+def _prime_food_flow(session: dict, food: dict) -> None:
+    """NEW: prime session for food flow."""
+    _clear_case_tracks(session)
+    session["case"] = 1
+    session["case_1_track"] = "food"
+    session["state"] = "initial"
+    session["food_id"] = food.get("id")
+    session["food"] = food
     session.setdefault("answers", {})
 
 
@@ -462,12 +543,12 @@ async def _continue_existing_track(
             return await handle_derived_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
         if track == "symptom":
             return await handle_symptom_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
-
-        # ✅ Info-mode flows are also case_1
         if track == "product":
             return await handle_product_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
         if track == "remedy":
             return await handle_remedy_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+        if track == "food":  # <-- NEW
+            return await handle_food_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
 
     return None
 
@@ -503,7 +584,7 @@ async def dispatch_chat(
             _prime_product_flow(session, product)
             return await handle_product_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
 
-    # ✅ 1b) Remedy routing (FIXED): allow routing for short entity-only inputs too
+    # 2) Remedy routing (allow short entity‑only inputs)
     if _looks_like_info_query(user_message) or _looks_like_entity_only(user_message):
         remedy = _resolve_remedy_from_message(user_message)
         if remedy:
@@ -511,7 +592,15 @@ async def dispatch_chat(
             _prime_remedy_flow(session, remedy)
             return await handle_remedy_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
 
-    # 2) Existing: Try Health Issue search
+    # 3) Food routing (NEW) – also allow short entity‑only inputs
+    if _looks_like_info_query(user_message) or _looks_like_entity_only(user_message):
+        food = _resolve_food_from_message(user_message)
+        if food:
+            logger.info("DISPATCH: routed -> food_flow (food id=%s)", _clean_text(food.get("id")))
+            _prime_food_flow(session, food)
+            return await handle_food_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+
+    # 4) Existing: Try Health Issue search
     health_issue = _resolve_health_issue_from_message(user_message)
     if health_issue:
         logger.info(
@@ -521,7 +610,7 @@ async def dispatch_chat(
         _prime_health_issue_flow(session, health_issue)
         return await handle_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
 
-    # 3) Existing: Try Symptom match
+    # 5) Existing: Try Symptom match
     symptom = _resolve_symptom_from_message(user_message)
     if symptom:
         sid = _clean_text(symptom.get("id"))
@@ -553,7 +642,7 @@ async def dispatch_chat(
         _prime_symptom_flow(session, symptom, user_message)
         return await handle_symptom_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
 
-    # 4) Fallback
+    # 6) Fallback
     session_manager = get_session_manager()
     if session_id:
         try:
@@ -565,7 +654,7 @@ async def dispatch_chat(
     return ChatNormalResponse(
         mode="normal",
         message=(
-            "I couldn't find a matching remedy, health issue, or symptom in my database. "
+            "I couldn't find a matching remedy, health issue, symptom, or food in my database. "
             "Could you rephrase or provide an exact name/id?"
         ),
     )
