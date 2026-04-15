@@ -7,6 +7,7 @@ import { Label } from "@/shared/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Sparkles, Loader2 } from "lucide-react";
 import { useToast } from "@/shared/components/ui/use-toast";
+import { ADMIN_ACCESS_DENIED_MESSAGE } from "@/features/admin/utils/adminAccess";
 
 export function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -22,12 +23,14 @@ export function LoginPage() {
 
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || "/dashboard";
   const reason = (location.state as { reason?: string })?.reason;
+  const isAccessDenied = (message: string | null | undefined) =>
+    (message ?? "").toLowerCase().includes("admin access");
 
   useEffect(() => {
     if (reason) {
       toast({
         variant: "destructive",
-        title: "Session ended",
+        title: isAccessDenied(reason) ? "Access denied" : "Session ended",
         description: reason,
       });
 
@@ -61,7 +64,7 @@ export function LoginPage() {
       if (error) {
         toast({
           variant: "destructive",
-          title: "Sign in failed",
+          title: error.message === ADMIN_ACCESS_DENIED_MESSAGE ? "Access denied" : "Sign in failed",
           description: error.message,
         });
       } else {

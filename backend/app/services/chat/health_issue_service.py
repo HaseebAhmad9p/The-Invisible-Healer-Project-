@@ -3,12 +3,42 @@ Health issue service.
 
 Handles health issue search, retrieval, and symptom linking.
 """
+from __future__ import annotations
+
 import logging
+import re
 from typing import Optional
 
 from ...orchestrator import get_orchestrator
 
 logger = logging.getLogger(__name__)
+_RE_NON_WORD = re.compile(r"[^a-z0-9\s]+")
+_SKIP_TOKENS = {
+    "a",
+    "an",
+    "and",
+    "are",
+    "for",
+    "have",
+    "hello",
+    "hey",
+    "hi",
+    "i",
+    "i'm",
+    "im",
+    "is",
+    "my",
+    "of",
+    "okay",
+    "please",
+    "salam",
+    "symptom",
+    "symptoms",
+    "tell",
+    "the",
+    "what",
+    "with",
+}
 
 
 def _weight_value(value: object, default: float = 0.5) -> float:
@@ -18,6 +48,24 @@ def _weight_value(value: object, default: float = 0.5) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
+
+
+def _normalize_text(value: object) -> str:
+    text = _RE_NON_WORD.sub(" ", str(value or "").lower())
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _meaningful_tokens(text: str) -> list[str]:
+    return [token for token in _normalize_text(text).split() if len(token) >= 3 and token not in _SKIP_TOKENS]
+
+
+def _issue_candidate_strings(issue: dict) -> list[str]:
+    candidates: list[str] = []
+    for raw in [issue.get("name"), *(issue.get("aliases") or [])]:
+        normalized = _normalize_text(raw)
+        if normalized and normalized not in candidates:
+            candidates.append(normalized)
+    return candidates
 
 
 def _normalize_link_questions(link: dict) -> list[dict]:
@@ -42,59 +90,57 @@ def _normalize_link_questions(link: dict) -> list[dict]:
 class HealthIssueService:
     """Service for health issue operations."""
 
+    def get_by_id(self, health_issue_id: str) -> Optional[dict]:
+        """Return a health issue by id."""
+        issue_id = str(health_issue_id or "").strip()
+        if not issue_id:
+            return None
+        try:
+            return get_orchestrator().get_by_id("health_issues", issue_id)
+        except Exception as exc:
+            logger.error("Health issue get_by_id error: %s", exc)
+            return None
+
     def search(self, query: str) -> Optional[dict]:
         """Search for a health issue by name or alias."""
-        if not query or len(query) < 3:
+        query_tokens = _meaningful_tokens(query)
+        if not query_tokens:
             return None
 
         orchestrator = get_orchestrator()
-        query_lower = query.strip().lower()
-
-        # Skip common greetings and short phrases that aren't health conditions
-        skip_words = {"hi", "hello", "hey", "yes", "no", "ok", "okay", "thanks", "thank", "bye", "help"}
-        if query_lower in skip_words:
-            return None
+        query_text = " ".join(query_tokens)
+        query_token_set = set(query_tokens)
 
         try:
             all_issues = orchestrator.get_dataset("health_issues")
 
             best_match = None
-            best_score = 0
+            best_score = 0.0
 
             for issue in all_issues:
-                score = 0
-                name = issue.get("name", "").lower()
-                aliases = issue.get("aliases", []) or []
+                score = 0.0
+                for candidate in _issue_candidate_strings(issue):
+                    candidate_tokens = set(candidate.split())
+                    if not candidate_tokens:
+                        continue
 
-                # Exact name match
-                if query_lower == name:
-                    return issue
-
-                # Partial name match - only if query is substantial (4+ chars)
-                if len(query_lower) >= 4:
-                    if query_lower in name or name in query_lower:
-                        score = 10
-
-                # Check aliases
-                for alias in aliases:
-                    alias_lower = alias.lower()
-                    if query_lower == alias_lower:
+                    if query_text == candidate:
                         return issue
-                    # Only partial match aliases if query is substantial
-                    if len(query_lower) >= 4 and (query_lower in alias_lower or alias_lower in query_lower):
-                        score = max(score, 8)
 
-                # Word-based matching - require 3+ char words
-                query_words = query_lower.split()
-                for word in query_words:
-                    if len(word) >= 3 and word in name:
-                        score += 3
+                    if candidate in query_text or query_text in candidate:
+                        score = max(score, 12.0 if len(candidate_tokens) == 1 else 14.0)
+
+                    overlap = len(query_token_set & candidate_tokens)
+                    if overlap:
+                        score = max(score, overlap * 4.0)
+                        if candidate_tokens <= query_token_set:
+                            score += 3.0
 
                 if score > best_score:
                     best_score = score
                     best_match = issue
 
-            if best_score >= 3:
+            if best_score >= 4:
                 return best_match
 
         except Exception as e:
@@ -125,7 +171,7 @@ class HealthIssueService:
 
             best_disease_id = max(disease_counts, key=disease_counts.get)
 
-            issue = orchestrator.get_by_id("health_issues", best_disease_id)
+            issue = self.get_by_id(best_disease_id)
             if issue:
                 return issue
 

@@ -13,14 +13,8 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_food_id, preserve_rich_content
-from ...schemas.admin import (
-    DeleteResult,
-    Food,
-    FoodPayload,
-    FoodSymptomLink,
-    FoodSymptomLinkInput,
-    Metadata,
-)
+from ...schemas.admin.common import DeleteResult, Metadata
+from ...schemas.admin.foods import Food, FoodPayload, FoodSymptomLink, FoodSymptomLinkInput
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import cleanup_food_references
 

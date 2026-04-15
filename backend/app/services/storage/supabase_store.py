@@ -46,7 +46,11 @@ ENTITY_TABLE_MAP = {
     "videos": "videos",
     "doctors": "doctors",
     "consultation_requests": "consultation_requests",
-    "symptom_foods": "symptom_foods",   # <-- add this line
+    "symptom_foods": "food_symptoms",
+}
+
+ENTITY_CACHE_MAP = {
+    "symptom_foods": "food_symptoms",
 }
 
 # Entity types that use timestamps (created_at/updated_at) instead of Metadata
@@ -78,8 +82,11 @@ class SupabaseStore:
             raise ValueError(f"Unknown entity type: {entity_type}")
         return ENTITY_TABLE_MAP[entity_type]
 
-    def _is_orchestrated_entity(self, entity_type: str) -> bool:
-        return entity_type in ENTITY_TABLE_MAP and entity_type in DATASET_REGISTRY
+    def _orchestrated_dataset_name(self, entity_type: str) -> str | None:
+        dataset_name = self._cache_dataset_name(entity_type)
+        if entity_type in ENTITY_TABLE_MAP and dataset_name in DATASET_REGISTRY:
+            return dataset_name
+        return None
 
     def _get_orchestrator(self):
         from ...orchestrator import get_orchestrator
@@ -93,6 +100,9 @@ class SupabaseStore:
             get_orchestrator().invalidate_dataset(dataset_name)
         except Exception as exc:
             logger.warning("Cache invalidation failed for %s: %s", dataset_name, exc)
+
+    def _cache_dataset_name(self, entity_type: str) -> str:
+        return ENTITY_CACHE_MAP.get(entity_type, entity_type)
 
     def _to_db_format(self, entity_type: str, data: dict[str, Any]) -> dict[str, Any]:
         """Convert entity data to database format."""
@@ -155,18 +165,40 @@ class SupabaseStore:
 
     def list_entities(self, entity_type: str) -> list[dict[str, Any]]:
         """List all entities of a given type."""
-        if self._is_orchestrated_entity(entity_type):
-            dataset = self._get_orchestrator().get_dataset(entity_type)
+        dataset_name = self._orchestrated_dataset_name(entity_type)
+        if dataset_name:
+            dataset = self._get_orchestrator().get_dataset(dataset_name)
             return [self._from_db_format(entity_type, item) for item in dataset]
         table = self._get_table_name(entity_type)
         response = _with_retry(lambda: self.client.table(table).select("*").execute())
         return [self._from_db_format(entity_type, item) for item in response.data]
 
+    def list_entities_by_field(
+        self,
+        entity_type: str,
+        field_name: str,
+        field_value: str,
+    ) -> list[dict[str, Any]]:
+        """List entities matching a single indexed field without requiring a full dataset load."""
+        dataset_name = self._orchestrated_dataset_name(entity_type)
+        if dataset_name:
+            dataset = self._get_orchestrator().get_related(dataset_name, field_name, field_value)
+            return [self._from_db_format(entity_type, item) for item in dataset]
+        table = self._get_table_name(entity_type)
+        response = _with_retry(
+            lambda: self.client.table(table)
+            .select("*")
+            .eq(field_name, field_value)
+            .execute()
+        )
+        return [self._from_db_format(entity_type, item) for item in response.data]
+
     def list_entity_ids(self, entity_type: str) -> set[str]:
         """List all entity IDs of a given type."""
-        if self._is_orchestrated_entity(entity_type):
-            dataset = self._get_orchestrator().get_dataset(entity_type)
-            definition = DATASET_REGISTRY.get(entity_type)
+        dataset_name = self._orchestrated_dataset_name(entity_type)
+        if dataset_name:
+            dataset = self._get_orchestrator().get_dataset(dataset_name)
+            definition = DATASET_REGISTRY.get(dataset_name)
             id_field = definition.id_field if definition else "id"
             return {item.get(id_field) for item in dataset if item.get(id_field)}
         table = self._get_table_name(entity_type)
@@ -175,8 +207,9 @@ class SupabaseStore:
 
     def read_entity(self, entity_type: str, entity_id: str) -> dict[str, Any] | None:
         """Read a single entity by ID."""
-        if self._is_orchestrated_entity(entity_type):
-            item = self._get_orchestrator().get_by_id(entity_type, entity_id)
+        dataset_name = self._orchestrated_dataset_name(entity_type)
+        if dataset_name:
+            item = self._get_orchestrator().get_by_id(dataset_name, entity_id)
             return self._from_db_format(entity_type, item) if item else None
         table = self._get_table_name(entity_type)
         response = _with_retry(lambda: self.client.table(table).select("*").eq("id", entity_id).execute())
@@ -190,7 +223,7 @@ class SupabaseStore:
         db_data = self._to_db_format(entity_type, payload)
         db_data["id"] = entity_id
         self.client.table(table).insert(db_data).execute()
-        self._invalidate_cache(entity_type)
+        self._invalidate_cache(self._cache_dataset_name(entity_type))
 
     def update_entity(self, entity_type: str, entity_id: str, payload: dict[str, Any]) -> None:
         """Update an existing entity."""
@@ -199,19 +232,31 @@ class SupabaseStore:
         # Remove id from update payload
         db_data.pop("id", None)
         self.client.table(table).update(db_data).eq("id", entity_id).execute()
-        self._invalidate_cache(entity_type)
+        self._invalidate_cache(self._cache_dataset_name(entity_type))
 
     def delete_entity(self, entity_type: str, entity_id: str) -> None:
         """Delete an entity."""
         table = self._get_table_name(entity_type)
         self.client.table(table).delete().eq("id", entity_id).execute()
-        self._invalidate_cache(entity_type)
+        self._invalidate_cache(self._cache_dataset_name(entity_type))
 
     def _insert_disease_symptom_links(self, links: list[dict[str, Any]]) -> None:
         """Insert disease_symptoms rows."""
         if not links:
             return
-        self.client.table("disease_symptoms").insert(links).execute()
+        self.client.table("disease_symptoms").insert(self._clean_link_rows_for_insert(links)).execute()
+
+    @staticmethod
+    def _clean_link_rows_for_insert(links: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Prepare relationship rows for insert so DB defaults can apply."""
+        cleaned: list[dict[str, Any]] = []
+        for link in links:
+            item = dict(link)
+            item.pop("id", None)
+            if item.get("created_at") is None:
+                item.pop("created_at", None)
+            cleaned.append(item)
+        return cleaned
 
     # ============================================
     # Link operations (disease_symptoms)
@@ -228,6 +273,13 @@ class SupabaseStore:
         # For deprecated link files, return empty list
         return []
 
+    def read_links_for_parent(self, filename: str, parent_field: str, parent_id: str) -> list[dict[str, Any]]:
+        """Read link records for one parent using a relation cache/query shape."""
+        dataset_name = LINK_TABLE_MAP.get(filename)
+        if not dataset_name:
+            return []
+        return self._get_orchestrator().get_related(dataset_name, parent_field, parent_id)
+
     def write_links(self, filename: str, payload: list[dict[str, Any]]) -> None:
         """Write link records (replace all for a parent entity)."""
         if filename == "disease_symptoms.json":
@@ -241,12 +293,7 @@ class SupabaseStore:
             for disease_id in disease_ids:
                 self.client.table("disease_symptoms").delete().eq("disease_id", disease_id).execute()
             if payload:
-                cleaned = []
-                for link in payload:
-                    item = dict(link)
-                    item.pop("id", None)
-                    cleaned.append(item)
-                self._insert_disease_symptom_links(cleaned)
+                self._insert_disease_symptom_links(payload)
             self._invalidate_cache("disease_symptoms")
 
         elif filename == "food_symptoms.json":
@@ -260,12 +307,7 @@ class SupabaseStore:
             for food_id in food_ids:
                 self.client.table("food_symptoms").delete().eq("food_id", food_id).execute()
             if payload:
-                cleaned = []
-                for link in payload:
-                    item = dict(link)
-                    item.pop("id", None)
-                    cleaned.append(item)
-                self.client.table("food_symptoms").insert(cleaned).execute()
+                self.client.table("food_symptoms").insert(self._clean_link_rows_for_insert(payload)).execute()
             self._invalidate_cache("food_symptoms")
 
         elif filename == "health_issue_foods.json":
@@ -279,23 +321,12 @@ class SupabaseStore:
             for hi_id in health_issue_ids:
                 self.client.table("health_issue_foods").delete().eq("health_issue_id", hi_id).execute()
             if payload:
-                cleaned = []
-                for link in payload:
-                    item = dict(link)
-                    item.pop("id", None)
-                    cleaned.append(item)
-                self.client.table("health_issue_foods").insert(cleaned).execute()
+                self.client.table("health_issue_foods").insert(self._clean_link_rows_for_insert(payload)).execute()
             self._invalidate_cache("health_issue_foods")
 
     def get_links_for_disease(self, disease_id: str) -> list[dict[str, Any]]:
         """Get all symptom links for a disease."""
-        response = _with_retry(
-            lambda: self.client.table("disease_symptoms")
-            .select("*")
-            .eq("disease_id", disease_id)
-            .execute()
-        )
-        return response.data
+        return self.read_links_for_parent("disease_symptoms.json", "disease_id", disease_id)
 
     def replace_disease_links(self, disease_id: str, links: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Replace all symptom links for a disease."""
@@ -380,13 +411,11 @@ class SupabaseStore:
 
     def get_links_for_food(self, food_id: str) -> list[dict[str, Any]]:
         """Get all symptom links for a food."""
-        response = _with_retry(
-            lambda: self.client.table("food_symptoms")
-            .select("*")
-            .eq("food_id", food_id)
-            .execute()
-        )
-        return response.data
+        return self.read_links_for_parent("food_symptoms.json", "food_id", food_id)
+
+    def get_foods_for_symptom(self, symptom_id: str) -> list[dict[str, Any]]:
+        """Get all food links for a symptom."""
+        return self.list_entities_by_field("symptom_foods", "symptom_id", symptom_id)
 
     def replace_food_symptom_links(self, food_id: str, links: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Replace all symptom links for a food."""
@@ -411,13 +440,30 @@ class SupabaseStore:
 
     def get_foods_for_health_issue(self, health_issue_id: str) -> list[dict[str, Any]]:
         """Get all food links for a health issue."""
-        response = _with_retry(
-            lambda: self.client.table("health_issue_foods")
-            .select("*")
-            .eq("health_issue_id", health_issue_id)
-            .execute()
-        )
-        return response.data
+        return self.read_links_for_parent("health_issue_foods.json", "health_issue_id", health_issue_id)
+
+    def replace_symptom_food_links(
+        self, symptom_id: str, links: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Replace all food links for a symptom."""
+        self.client.table("food_symptoms").delete().eq("symptom_id", symptom_id).execute()
+
+        if not links:
+            self._invalidate_cache("food_symptoms")
+            return []
+
+        db_links = []
+        for link in links:
+            db_link = dict(link)
+            db_link["symptom_id"] = symptom_id
+            db_link.pop("id", None)
+            db_links.append(db_link)
+
+        if db_links:
+            self.client.table("food_symptoms").insert(self._clean_link_rows_for_insert(db_links)).execute()
+
+        self._invalidate_cache("food_symptoms")
+        return self.get_foods_for_symptom(symptom_id)
 
     def replace_health_issue_food_links(
         self, health_issue_id: str, links: list[dict[str, Any]]

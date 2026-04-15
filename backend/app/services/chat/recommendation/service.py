@@ -39,7 +39,7 @@ def _format_line(label: str, value: str) -> str:
     return f"{label}: {value}"
 
 
-def _join_non_empty(parts: list[str], sep: str = " · ") -> str:
+def _join_non_empty(parts: list[str], sep: str = " | ") -> str:
     return sep.join([part for part in parts if part])
 
 
@@ -275,7 +275,7 @@ class RecommendationService:
         product_id = product.get("id")
         link = _library_link(f"/products/{product_id}") if product_id else ""
         if length == "short":
-            return _join_non_empty([f"• {name}", link], sep=" — ")
+            return _join_non_empty([f"- {name}", link], sep=" - ")
 
         dosage = product.get("recommended_dosage") or ""
         directions = product.get("directions") or ""
@@ -289,9 +289,9 @@ class RecommendationService:
                     _format_line("Dosage", dosage),
                     _format_line("Directions", directions),
                 ],
-                sep=" · ",
+                sep=" | ",
             )
-            return _join_non_empty([f"• {name}", detail, link], sep=" — ")
+            return _join_non_empty([f"- {name}", detail, link], sep=" - ")
 
         detail = _join_non_empty(
             [
@@ -300,9 +300,9 @@ class RecommendationService:
                 _format_line("Duration", duration),
                 _format_line("Warnings", warning_text),
             ],
-            sep=" · ",
+            sep=" | ",
         )
-        return _join_non_empty([f"• {name}", detail, link], sep=" — ")
+        return _join_non_empty([f"- {name}", detail, link], sep=" - ")
 
     def _format_remedy_line(self, remedy: dict, length: str) -> str:
         name = remedy.get("name", "Unknown")
@@ -315,16 +315,16 @@ class RecommendationService:
         warning_text = "; ".join(warnings[:2]) if warnings else ""
 
         if length == "short":
-            return _join_non_empty([f"• {name}", link], sep=" — ")
+            return _join_non_empty([f"- {name}", link], sep=" - ")
         if length == "medium":
             detail = _join_non_empty(
                 [
                     _format_line("How to use", instructions),
                     _format_line("Amount", dosage),
                 ],
-                sep=" · ",
+                sep=" | ",
             )
-            return _join_non_empty([f"• {name}", detail, link], sep=" — ")
+            return _join_non_empty([f"- {name}", detail, link], sep=" - ")
 
         detail = _join_non_empty(
             [
@@ -333,9 +333,9 @@ class RecommendationService:
                 _format_line("Duration", duration),
                 _format_line("Warnings", warning_text),
             ],
-            sep=" · ",
+            sep=" | ",
         )
-        return _join_non_empty([f"• {name}", detail, link], sep=" — ")
+        return _join_non_empty([f"- {name}", detail, link], sep=" - ")
 
     def _format_food_line(self, food: dict, length: str, include: bool) -> str:
         name = food.get("name", "Unknown")
@@ -347,11 +347,11 @@ class RecommendationService:
         risks = food.get("risks", []) or []
 
         if length == "short":
-            return _join_non_empty([f"• {name}", link], sep=" — ")
+            return _join_non_empty([f"- {name}", link], sep=" - ")
 
         if length == "medium":
             detail = reason or (benefits[0] if include and benefits else risks[0] if risks else "")
-            return _join_non_empty([f"• {name}", detail, link], sep=" — ")
+            return _join_non_empty([f"- {name}", detail, link], sep=" - ")
 
         detail = _join_non_empty(
             [
@@ -359,9 +359,9 @@ class RecommendationService:
                 benefits[0] if include and benefits else "",
                 risks[0] if (not include) and risks else "",
             ],
-            sep=" · ",
+            sep=" | ",
         )
-        return _join_non_empty([f"• {name}", detail, link], sep=" — ")
+        return _join_non_empty([f"- {name}", detail, link], sep=" - ")
 
     def get_structured_recommendations(self, session: dict) -> dict:
         """
@@ -395,7 +395,7 @@ class RecommendationService:
         return self.format_structured_recommendations(session)
 
     def format_summary(self, session: dict) -> str:
-        """Format the final summary for Case 2 (symptom-based flow, clinical tone)."""
+        """Format a concise symptom-based assessment summary."""
         health_issue = session.get("health_issue")
         symptoms = session.get("matched_symptoms", [])
 
@@ -409,7 +409,7 @@ class RecommendationService:
             condition_name = health_issue.get("name", "Unknown")
             condition_id = health_issue.get("id") or ""
             condition_link = _library_link(f"/health-issues/{condition_id}", "View condition profile") if condition_id else ""
-            response += _join_non_empty([_format_line("Possible condition", condition_name), condition_link], sep=" — ") + "\n"
+            response += _join_non_empty([_format_line("Possible condition", condition_name), condition_link], sep=" - ") + "\n"
             response += f"{_format_line('Overview', health_issue.get('overview', 'No information available.'))}\n"
 
             severity = health_issue.get("severity_class")

@@ -15,7 +15,8 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_product_id, preserve_rich_content
-from ...schemas.admin import DeleteResult, Metadata, Product, ProductFlags, ProductPayload, ProductFormulationItem
+from ...schemas.admin.common import DeleteResult, Metadata
+from ...schemas.admin.products import Product, ProductFlags, ProductFormulationItem, ProductPayload
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import cleanup_product_references, validate_product_references
 

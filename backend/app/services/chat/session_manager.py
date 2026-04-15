@@ -6,20 +6,15 @@ This file merges BOTH versions you shared into ONE consistent implementation.
 Key points preserved/merged:
 - Session CRUD with Supabase-backed persistence + in-memory cache.
 - Session ownership claiming + access control via user_id.
-- Persisted columns from the first file (followup_* + derived-from-symptom flags + foods/product decisions).
-- Newer unified flow identity from the second file:
-    - We only allow case_type = NULL or 1 (never 2/3) to avoid Supabase CHECK constraint issues.
+- Persisted columns for follow-up safety, derived-from-symptom flags, and foods/product decisions.
+- Unified flow identity:
+    - We only allow case_type = NULL or 1.
     - We use `case_1_track` as the single source of flow identity:
         "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy" | "food"
-    - Backwards compatible reading of legacy `case_3_track` (mapped into case_1_track).
 - Supports symptom/product/remedy/food persisted ids + optional in-memory object reload.
 - Preserves rebuilding logic:
-    - followup_context rebuild for recommendations/follow_up (older file)
-    - symptom option_queue rebuild when symptom_flow is active (newer file)
-
-NOTE:
-- This code assumes your Supabase table `chat_sessions` has the columns referenced below.
-  If your DB does NOT have some columns (e.g. case_3_track), remove them from insert/upsert safely.
+    - followup_context rebuild for recommendations/follow_up
+    - symptom option_queue rebuild when symptom_flow is active
 """
 
 import logging
@@ -29,8 +24,18 @@ from typing import Optional
 from ...schemas.chat import ChatTurn
 from ...services.storage.supabase_store import get_supabase_store
 from ...orchestrator import get_orchestrator
+from .text_normalizer import normalize_chat_text
 
 logger = logging.getLogger(__name__)
+
+LEGACY_FOLLOWUP_ENTITY_KEYS = {
+    "product_name": "last_mentioned_product",
+    "symptom_name": "last_mentioned_symptom",
+    "remedy_name": "last_mentioned_remedy",
+    "ingredient_name": "last_mentioned_ingredient",
+    "food_name": "last_mentioned_food",
+}
+ALLOWED_CASE_1_TRACKS = {"health_issue", "derived_health_issue", "symptom", "product", "remedy", "food"}
 
 
 class SessionAccessError(Exception):
@@ -47,9 +52,53 @@ class SessionManager:
     # Session shape
     # ---------------------------------------------------------------------
     @staticmethod
+    def _new_runtime_fields() -> dict:
+        """Create fresh runtime-only fields that are not fully persisted."""
+        return {
+            "question_decision_trace": [],
+            "excluded_options": [],
+            "current_option_qualifier_index": 0,
+            "last_opened_item": None,
+            "last_mentioned_entities": {},
+            "last_mentioned_product": None,
+            "last_mentioned_symptom": None,
+            "last_mentioned_remedy": None,
+            "last_mentioned_ingredient": None,
+            "last_mentioned_food": None,
+            "last_mentioned_focus": None,
+        }
+
+    @staticmethod
+    def _ensure_runtime_fields(session: dict) -> None:
+        """Backfill runtime-only fields and synchronize follow-up mention helpers."""
+        for key, value in SessionManager._new_runtime_fields().items():
+            session.setdefault(key, value)
+
+        entities = session.get("last_mentioned_entities") or {}
+        if not isinstance(entities, dict):
+            entities = {}
+
+        for entity_key, session_key in LEGACY_FOLLOWUP_ENTITY_KEYS.items():
+            session_value = (session.get(session_key) or "").strip()
+            entity_value = (entities.get(entity_key) or "").strip()
+            if session_value:
+                entities[entity_key] = session_value
+            elif entity_value:
+                session[session_key] = entity_value
+
+        if not session.get("last_mentioned_focus"):
+            for entity_key in ("product_name", "remedy_name", "food_name", "symptom_name"):
+                value = (entities.get(entity_key) or "").strip()
+                if value:
+                    session["last_mentioned_focus"] = entity_key.replace("_name", "")
+                    break
+
+        session["last_mentioned_entities"] = entities
+
+    @staticmethod
     def init_session() -> dict:
         """Create a new empty session structure."""
-        return {
+        session = {
             # Chat history
             "turns": [],
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -64,9 +113,6 @@ class SessionManager:
             # Unified flow identity (case_1_handler)
             # Values: "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy" | "food"
             "case_1_track": None,
-
-            # Legacy/back-compat (read-only; do not rely on it; do not write)
-            "case_3_track": None,
 
             # Older flow fields
             "matched_symptoms": [],
@@ -122,6 +168,8 @@ class SessionManager:
             # Follow-up context (in-memory; rebuildable)
             "followup_context": None,
         }
+        session.update(SessionManager._new_runtime_fields())
+        return session
 
     # ---------------------------------------------------------------------
     # Helpers
@@ -148,10 +196,8 @@ class SessionManager:
 
     @staticmethod
     def _normalize_track(track_value) -> str | None:
-        # Added "food" to allowed set
-        allowed = {"health_issue", "derived_health_issue", "symptom", "product", "remedy", "food"}
         t = (track_value or "").strip()
-        return t if t in allowed else None
+        return t if t in ALLOWED_CASE_1_TRACKS else None
 
     def _ensure_session_access(self, session_id: str, owner_user_id: str | None, requester_user_id: str | None) -> None:
         normalized_owner = self._normalize_user_id(owner_user_id)
@@ -190,6 +236,7 @@ class SessionManager:
         # Cache hit
         if session_id in self._cache:
             session = self._cache[session_id]
+            self._ensure_runtime_fields(session)
             owner_user_id = self._normalize_user_id(session.get("user_id"))
             self._ensure_session_access(session_id, owner_user_id, normalized_user_id)
 
@@ -243,6 +290,7 @@ class SessionManager:
         # Create new in-memory session
         session = self.init_session()
         session["user_id"] = normalized_user_id
+        self._ensure_runtime_fields(session)
         self._cache[session_id] = session
 
         # Create DB row (only fields that exist in your schema)
@@ -258,9 +306,6 @@ class SessionManager:
 
                     # Unified track
                     "case_1_track": None,
-
-                    # Legacy/back-compat if column exists in DB; set NULL
-                    "case_3_track": None,
 
                     "health_issue_id": None,
                     "derived_health_issue": None,
@@ -312,10 +357,7 @@ class SessionManager:
         """Reconstruct session from database record."""
         orchestrator = get_orchestrator()
 
-        # Back-compat: map any legacy case_3_track into case_1_track if needed
-        track = db_session.get("case_1_track")
-        legacy_track = db_session.get("case_3_track")
-        normalized_track = self._normalize_track(track) or self._normalize_track(legacy_track)
+        normalized_track = self._normalize_track(db_session.get("case_1_track"))
 
         session = {
             "turns": [],
@@ -326,7 +368,6 @@ class SessionManager:
             "state": db_session.get("phase", "initial"),
 
             "case_1_track": normalized_track,
-            "case_3_track": self._normalize_track(legacy_track),
 
             "matched_symptoms": [],
             "current_symptom_index": db_session.get("current_symptom_index", 0) or 0,
@@ -372,6 +413,7 @@ class SessionManager:
 
             "followup_context": None,
         }
+        self._ensure_runtime_fields(session)
 
         # ------------------------------------------------------------
         # confirmed_symptoms: stored as TEXT[] of symptom IDs
@@ -473,7 +515,11 @@ class SessionManager:
                     turn = ChatTurn(
                         count=0,
                         role=msg["role"],
-                        content=msg["content"],
+                        content=(
+                            normalize_chat_text(msg.get("content"))
+                            if msg.get("role") == "assistant"
+                            else msg.get("content")
+                        ),
                         timestamp=(
                             datetime.fromisoformat(msg["created_at"].replace("Z", "+00:00"))
                             if msg.get("created_at")
@@ -503,6 +549,7 @@ class SessionManager:
         store = get_supabase_store()
 
         try:
+            self._ensure_runtime_fields(session)
             normalized_user_id = self._normalize_user_id(user_id)
             owner_user_id = self._normalize_user_id(session.get("user_id"))
 
@@ -519,7 +566,7 @@ class SessionManager:
             normalized_case = self._normalize_case(session.get("case"))
 
             # Unified track (everything goes to case_1_track)
-            normalized_track = self._normalize_track(session.get("case_1_track")) or self._normalize_track(session.get("case_3_track"))
+            normalized_track = self._normalize_track(session.get("case_1_track"))
             logger.info(f"Saving session {session_id} with case_1_track = {normalized_track}")
 
             # If any track is set and case is NULL, lock case to 1
@@ -536,9 +583,6 @@ class SessionManager:
 
                 # Unified track:
                 "case_1_track": normalized_track,
-
-                # Legacy column (do not write; keep null)
-                "case_3_track": None,
 
                 "health_issue_id": session.get("health_issue_id"),
                 "derived_health_issue": session.get("derived_health_issue"),
@@ -579,6 +623,7 @@ class SessionManager:
                 {"session_id": session_id, **db_data},
                 on_conflict="session_id",
             ).execute()
+            self._cache[session_id] = session
 
         except SessionAccessError:
             raise
@@ -592,8 +637,9 @@ class SessionManager:
         """Save a chat message to database."""
         store = get_supabase_store()
         try:
+            payload_content = normalize_chat_text(content) if role == "assistant" else content
             store.client.table("chat_messages").insert(
-                {"session_id": session_id, "role": role, "content": content}
+                {"session_id": session_id, "role": role, "content": payload_content}
             ).execute()
         except Exception as e:
             logger.error("Message save error: %s", e)
@@ -629,7 +675,7 @@ class SessionManager:
         new_session["user_id"] = owner_user_id
 
         self._cache[session_id] = new_session
-        self.save_session(session_id, new_session)
+        self.save_session(session_id, new_session, user_id=owner_user_id)
 
         return new_session
 

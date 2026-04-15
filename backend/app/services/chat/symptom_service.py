@@ -3,12 +3,40 @@ Symptom service.
 
 Handles symptom search and matching operations.
 """
+from __future__ import annotations
+
 import logging
+import re
 from typing import Optional
 
 from ...orchestrator import get_orchestrator
 
 logger = logging.getLogger(__name__)
+_RE_NON_WORD = re.compile(r"[^a-z0-9\s]+")
+_STOP_TOKENS = {"a", "an", "and", "for", "have", "hello", "hey", "hi", "i", "my", "of", "the", "with"}
+
+
+def _normalize_text(value: object) -> str:
+    text = _RE_NON_WORD.sub(" ", str(value or "").lower())
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _tokenize(text: str) -> list[str]:
+    return [token for token in _normalize_text(text).split() if len(token) >= 2 and token not in _STOP_TOKENS]
+
+
+def _candidate_strings(symptom: dict) -> list[str]:
+    candidates: list[str] = []
+    for raw in [
+        symptom.get("name"),
+        symptom.get("overview"),
+        *(symptom.get("patient_phrases") or []),
+        *(symptom.get("synonyms") or []),
+    ]:
+        normalized = _normalize_text(raw)
+        if normalized and normalized not in candidates:
+            candidates.append(normalized)
+    return candidates
 
 
 class SymptomService:
@@ -16,38 +44,37 @@ class SymptomService:
 
     def search(self, query: str) -> list[dict]:
         """Search for symptoms matching the user's description."""
-        if not query or len(query) < 2:
+        query_tokens = _tokenize(query)
+        if not query_tokens:
             return []
 
         orchestrator = get_orchestrator()
-        terms = query.strip().lower().split()
+        query_token_set = set(query_tokens)
+        query_text = " ".join(query_tokens)
         matched_symptoms = []
 
         try:
             all_symptoms = orchestrator.get_dataset("symptoms")
 
             for symptom in all_symptoms:
-                score = 0
-                name = symptom.get("name", "").lower()
-                overview = symptom.get("overview", "").lower()
-                phrases = symptom.get("patient_phrases", []) or []
-                synonyms = symptom.get("synonyms", []) or []
-
-                for term in terms:
-                    if term in name:
-                        score += 10
-                    if term in overview:
-                        score += 5
-                    for phrase in phrases:
-                        if term in phrase.lower():
-                            score += 8
-                    for synonym in synonyms:
-                        if term in synonym.lower():
-                            score += 7
+                score = 0.0
+                for candidate in _candidate_strings(symptom):
+                    candidate_tokens = set(candidate.split())
+                    if not candidate_tokens:
+                        continue
+                    if query_text == candidate:
+                        score = max(score, 16.0)
+                    if candidate in query_text or query_text in candidate:
+                        score = max(score, 12.0)
+                    overlap = len(query_token_set & candidate_tokens)
+                    if overlap:
+                        score = max(score, overlap * 4.0)
+                        if candidate_tokens <= query_token_set:
+                            score += 2.0
 
                 if score > 0:
                     symptom_copy = dict(symptom)
-                    # Intake questions are sourced from health-issue symptom links, not raw symptom entities.
+                    # Symptoms do not carry intake questions directly.
                     symptom_copy["questions"] = []
                     matched_symptoms.append({"symptom": symptom_copy, "score": score})
 
@@ -64,23 +91,22 @@ class SymptomService:
         symptom_idx = session.get("current_symptom_index", 0)
         question_idx = session.get("current_question_index", 0)
 
-        if symptom_idx >= len(symptoms):
-            return None
+        while symptom_idx < len(symptoms):
+            symptom = symptoms[symptom_idx]
+            questions = symptom.get("questions", []) or []
+            if question_idx < len(questions):
+                return {
+                    "symptom": symptom,
+                    "question": questions[question_idx],
+                    "question_index": question_idx,
+                    "total_questions": len(questions),
+                }
+            symptom_idx += 1
+            question_idx = 0
+            session["current_symptom_index"] = symptom_idx
+            session["current_question_index"] = question_idx
 
-        symptom = symptoms[symptom_idx]
-        questions = symptom.get("questions", []) or []
-
-        if question_idx >= len(questions):
-            session["current_symptom_index"] = symptom_idx + 1
-            session["current_question_index"] = 0
-            return self.get_current_question(session)
-
-        return {
-            "symptom": symptom,
-            "question": questions[question_idx],
-            "question_index": question_idx,
-            "total_questions": len(questions),
-        }
+        return None
 
     def process_answer(self, session: dict, answer: str) -> None:
         """Process and store the user's answer."""
@@ -97,8 +123,8 @@ class SymptomService:
                 question = questions[question_idx]
                 question_id = question.get("id", f"q{question_idx}")
 
-                if symptom_id not in session["answers"]:
-                    session["answers"][symptom_id] = {}
+                session.setdefault("answers", {})
+                session["answers"].setdefault(symptom_id, {})
                 session["answers"][symptom_id][question_id] = answer
 
         session["current_question_index"] = question_idx + 1

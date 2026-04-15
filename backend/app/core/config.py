@@ -23,6 +23,9 @@ class Settings(BaseSettings):
 
     # Application Environment
     APP_ENV: str = "development"
+    ADMIN_ENABLED: bool | None = None
+    ADMIN_ALLOWED_USER_IDS: str = ""
+    ADMIN_AUTH_CACHE_TTL_SECONDS: int = 60
 
     # LLM
     OPENAI_API_KEY: str = ""

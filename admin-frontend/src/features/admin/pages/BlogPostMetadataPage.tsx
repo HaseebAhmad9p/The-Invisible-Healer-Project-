@@ -250,17 +250,17 @@ const BlogPostMetadataPage = () => {
   );
 
   const foodOptions = useMemo(
-    () => foods.map((food) => ({ id: food.id, label: food.name, description: food.description })),
+    () => foods.map((food) => ({ id: food.id, label: food.name, description: food.overview })),
     [foods],
   );
 
   const productOptions = useMemo(
-    () => products.map((product) => ({ id: product.id, label: product.name, description: product.description })),
+    () => products.map((product) => ({ id: product.id, label: product.name, description: product.brand })),
     [products],
   );
 
   const remedyOptions = useMemo(
-    () => remedies.map((remedy) => ({ id: remedy.id, label: remedy.name, description: remedy.description })),
+    () => remedies.map((remedy) => ({ id: remedy.id, label: remedy.name, description: remedy.instructions })),
     [remedies],
   );
 

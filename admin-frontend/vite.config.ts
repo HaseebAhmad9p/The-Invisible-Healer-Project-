@@ -4,6 +4,7 @@ import path from "path";
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
   base: "/", // use absolute paths for BrowserRouter
+  envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   server: {
     host: "::",
     port: 8080,

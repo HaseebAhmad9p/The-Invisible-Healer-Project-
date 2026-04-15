@@ -15,12 +15,8 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_video_id, generate_video_slug
-from ...schemas.admin import (
-    DeleteResult,
-    Video,
-    VideoPayload,
-    Metadata,
-)
+from ...schemas.admin.common import DeleteResult, Metadata
+from ...schemas.admin.content import Video, VideoPayload
 from ...services.storage.supabase_store import get_supabase_store
 
 router = APIRouter(prefix="/videos", tags=["admin-videos"])

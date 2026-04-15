@@ -1,4 +1,5 @@
 import { adminClient } from "./adminClient";
+import { getAdminAuthorizationHeader } from "./adminAuth";
 import type {
   BlogPost,
   BlogPostPayload,
@@ -19,6 +20,7 @@ import type {
   FollowupPolicyUpdatePayload,
   HealthIssue,
   HealthIssuePayload,
+  HealthIssueSummary,
   Product,
   ProductPayload,
   RedFlag,
@@ -27,6 +29,7 @@ import type {
   RemedyPayload,
   Symptom,
   SymptomPayload,
+  SymptomSummary,
   Video,
   VideoPayload,
 } from "../types";
@@ -41,14 +44,16 @@ const resolveAdminUploadBase = () => {
 export const adminApi = {
   // Health Issues
   listHealthIssues: () => adminClient.get<HealthIssue[]>("/admin/health-issues"),
+  listHealthIssueSummaries: () => adminClient.get<HealthIssueSummary[]>("/admin/health-issues/summary"),
   getHealthIssue: (id: string) => adminClient.get<HealthIssue>(`/admin/health-issues/${id}`),
   createHealthIssue: (payload: HealthIssuePayload) => adminClient.post<HealthIssue>("/admin/health-issues", payload),
   updateHealthIssue: (id: string, payload: HealthIssuePayload) =>
     adminClient.put<HealthIssue>(`/admin/health-issues/${id}`, payload),
   deleteHealthIssue: (id: string) => adminClient.delete<DeleteResult>(`/admin/health-issues/${id}`),
 
-  // Symptoms (questions are configured on health-issue symptom links)
+  // Symptoms
   listSymptoms: () => adminClient.get<Symptom[]>("/admin/symptoms"),
+  listSymptomSummaries: () => adminClient.get<SymptomSummary[]>("/admin/symptoms/summary"),
   getSymptom: (id: string) => adminClient.get<Symptom>(`/admin/symptoms/${id}`),
   createSymptom: (payload: SymptomPayload) => adminClient.post<Symptom>("/admin/symptoms", payload),
   updateSymptom: (id: string, payload: SymptomPayload) => adminClient.put<Symptom>(`/admin/symptoms/${id}`, payload),
@@ -141,6 +146,7 @@ export const adminApi = {
     const response = await fetch(`${resolveAdminUploadBase()}/admin/uploads/food-image`, {
       method: "POST",
       credentials: "include",
+      headers: await getAdminAuthorizationHeader(),
       body: formData,
     });
     if (!response.ok) {
@@ -182,6 +188,7 @@ export const adminApi = {
       {
         method: "POST",
         credentials: "include",
+        headers: await getAdminAuthorizationHeader(),
         body: formData,
       },
     );
@@ -223,6 +230,7 @@ export const adminApi = {
       {
         method: "POST",
         credentials: "include",
+        headers: await getAdminAuthorizationHeader(),
         body: formData,
       },
     );
@@ -266,6 +274,7 @@ export const adminApi = {
       {
         method: "POST",
         credentials: "include",
+        headers: await getAdminAuthorizationHeader(),
         body: formData,
       },
     );

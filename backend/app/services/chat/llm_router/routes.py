@@ -332,6 +332,7 @@ AVAILABLE_ROUTES = {
 ROUTE_ALIASES = {
     # Old umbrella overview
     "condition_overview": "health_issue_overview",
+    "health_issue_symptoms": "hi_symptoms_overview",
     # Old relationship keys
     "symptom_disease_relationship": "hi_symptom_relationship",
     "product_disease_relationship": "hi_product_relationship",
@@ -340,7 +341,7 @@ ROUTE_ALIASES = {
     "hi_product_formulation": "hi_product_relationship",
     # Old remedy names
     "remedy_disease_relationship": "hi_remedy_relationship",
-    "remedy_symptom_relationship": "hi_symptom_product_relationship",  # closest prior behavior
+    "remedy_symptom_relationship": "hi_remedy_relationship",
     # Old foods name -> new main foods route
     "food_recommendations": "hi_foods_overview",
 }

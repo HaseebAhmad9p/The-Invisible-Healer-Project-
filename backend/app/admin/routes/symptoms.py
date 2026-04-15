@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import List
-import uuid
 
 from fastapi import APIRouter
 
@@ -14,17 +13,11 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_symptom_id, preserve_rich_content
-from ...schemas.admin import (
-    DeleteResult,
-    Metadata,
-    Symptom,
-    SymptomPayload,
-    Product,
-    Remedy,
-    RedFlag,
-    FoodSymptomLink,
-    FoodRelationshipType,
-)
+from ...schemas.admin.common import DeleteResult, FoodRelationshipType, Metadata
+from ...schemas.admin.products import Product
+from ...schemas.admin.remedies import Remedy
+from ...schemas.admin.symptoms import Symptom, SymptomFoodLink, SymptomFoodLinkInput, SymptomPayload, SymptomSummary
+from ...schemas.red_flag import RedFlag
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import (
     cleanup_symptom_references,
@@ -61,30 +54,43 @@ def _map_relationship_to_db(rel: FoodRelationshipType) -> str:
 
 def _map_relationship_from_db(db_rel: str) -> FoodRelationshipType:
     """Map 'helps'/'worsens' back to 'include'/'avoid'."""
-    return "include" if db_rel == "helps" else "avoid"
+    return "include" if db_rel in {"helps", "include"} else "avoid"
 
 
-def _fetch_food_links(symptom_id: str) -> tuple[List[FoodSymptomLink], List[FoodSymptomLink]]:
-    """Retrieve food links from symptom_foods and split into include/avoid."""
-    all_rows = store.list_entities("symptom_foods")
-    rows = [row for row in all_rows if row.get("symptom_id") == symptom_id]
+def _group_food_links_by_symptom(rows: list[dict]) -> dict[str, list[dict]]:
+    grouped: dict[str, list[dict]] = {}
+    for row in rows:
+        symptom_id = row.get("symptom_id")
+        if symptom_id:
+            grouped.setdefault(str(symptom_id), []).append(row)
+    return grouped
 
-    # Get the set of valid field names for FoodSymptomLink
-    valid_fields = set(FoodSymptomLink.model_fields.keys())
+
+def _split_food_links(rows: list[dict]) -> tuple[List[SymptomFoodLink], List[SymptomFoodLink]]:
+    # Get the set of valid field names for SymptomFoodLink
+    valid_fields = set(SymptomFoodLink.model_fields.keys())
 
     include = []
     avoid = []
     for row in rows:
+        row_data = dict(row)
         # Convert DB relationship back to model type
-        row["relationship_type"] = _map_relationship_from_db(row["relationship_type"])
+        row_data["relationship_type"] = _map_relationship_from_db(
+            str(row_data.get("relationship_type") or "")
+        )
         # Keep only valid fields to avoid Pydantic validation errors
-        filtered_row = {k: v for k, v in row.items() if k in valid_fields}
-        link = FoodSymptomLink(**filtered_row)
+        filtered_row = {k: v for k, v in row_data.items() if k in valid_fields}
+        link = SymptomFoodLink(**filtered_row)
         if link.relationship_type == "include":
             include.append(link)
         else:
             avoid.append(link)
     return include, avoid
+
+
+def _fetch_food_links(symptom_id: str) -> tuple[List[SymptomFoodLink], List[SymptomFoodLink]]:
+    """Retrieve food links from symptom_foods and split into include/avoid."""
+    return _split_food_links(store.get_foods_for_symptom(symptom_id))
 
 
 def _parse_symptom(raw: dict) -> Symptom:
@@ -106,32 +112,53 @@ def _parse_symptom(raw: dict) -> Symptom:
     return symptom
 
 
-def _save_food_links(symptom_id: str, include: List[FoodSymptomLink], avoid: List[FoodSymptomLink]) -> None:
-    """Insert or replace food links for a symptom."""
-    # Delete existing links for this symptom
-    all_rows = store.list_entities("symptom_foods")
-    existing_ids = [row["id"] for row in all_rows if row.get("symptom_id") == symptom_id]
-    for link_id in existing_ids:
-        store.delete_entity("symptom_foods", link_id)
+def _parse_symptom_summary(raw: dict) -> SymptomSummary:
+    item = dict(raw)
+    item["linked_product_ids"] = [
+        str(link.get("product_id"))
+        for link in (item.get("linked_products") or [])
+        if isinstance(link, dict) and link.get("product_id")
+    ]
+    item["linked_remedy_ids"] = [
+        str(link.get("remedy_id"))
+        for link in (item.get("linked_remedies") or [])
+        if isinstance(link, dict) and link.get("remedy_id")
+    ]
+    return parse_entity(SymptomSummary, item, "symptom summary")
 
-    # Insert new links – generate a UUID for each
+
+def _save_food_links(
+    symptom_id: str,
+    include: List[SymptomFoodLinkInput],
+    avoid: List[SymptomFoodLinkInput],
+) -> None:
+    """Insert or replace food links for a symptom."""
+    rows: list[dict] = []
+
     for link in include + avoid:
         link_data = link.model_dump(exclude={"id"})
-        link_data["symptom_id"] = symptom_id
         link_data["relationship_type"] = _map_relationship_to_db(link.relationship_type)
-        link_id = str(uuid.uuid4())  # generate a unique ID
-        store.create_entity("symptom_foods", link_id, link_data)
+        rows.append(link_data)
+    store.replace_symptom_food_links(symptom_id, rows)
 
 
 @router.get("", response_model=list[Symptom])
 def list_symptoms() -> list[Symptom]:
     items = store.list_entities("symptoms")
+    food_links_by_symptom = _group_food_links_by_symptom(store.list_entities("symptom_foods"))
     symptoms = []
     for raw in items:
         symptom = parse_entity(Symptom, raw, "symptom")
-        symptom.foods_to_include, symptom.foods_to_avoid = _fetch_food_links(symptom.id)
+        symptom.foods_to_include, symptom.foods_to_avoid = _split_food_links(
+            food_links_by_symptom.get(symptom.id, [])
+        )
         symptoms.append(symptom)
     return symptoms
+
+
+@router.get("/summary", response_model=list[SymptomSummary])
+def list_symptom_summaries() -> list[SymptomSummary]:
+    return [_parse_symptom_summary(item) for item in store.list_entities("symptoms")]
 
 
 @router.get("/{entity_id}", response_model=Symptom)
@@ -223,10 +250,7 @@ def delete_symptom(entity_id: str) -> DeleteResult:
         raise_not_found("Symptom")
 
     # Remove all food links first
-    all_rows = store.list_entities("symptom_foods")
-    existing_ids = [row["id"] for row in all_rows if row.get("symptom_id") == entity_id]
-    for link_id in existing_ids:
-        store.delete_entity("symptom_foods", link_id)
+    store.replace_symptom_food_links(entity_id, [])
 
     references = cleanup_symptom_references(entity_id, store)
     store.delete_entity("symptoms", entity_id)

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import logging
 import time
 from typing import Optional
 
 from ..core.database import get_supabase_client
 from .config import OrchestratorConfig
-from .memory_cache import CacheResult, CacheStatus, InMemoryCache
+from .memory_cache import CacheStatus, InMemoryCache
 from .redis_cache import RedisCache
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,26 @@ class LLMCache:
         if backoff > 0:
             self._db_backoff_until = time.time() + backoff
             logger.warning("LLM cache DB disabled for %ss due to error: %s", backoff, exc)
+
+    def _parse_timestamp(self, value: object) -> datetime | None:
+        if value is None:
+            return None
+        if isinstance(value, datetime):
+            return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        text = str(value).strip()
+        if not text:
+            return None
+        try:
+            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+
+    def _is_expired(self, expires_at: object) -> bool:
+        parsed = self._parse_timestamp(expires_at)
+        if parsed is None:
+            return False
+        return parsed <= datetime.now(timezone.utc)
 
     def get(self, cache_key: str) -> Optional[str]:
         key = self._key(cache_key)
@@ -148,10 +169,13 @@ class LLMCache:
             **self._stats,
             "memory_cache_size": self._memory.size(),
             "redis_enabled": self._redis.enabled,
+            "db_available": self._db_available(),
+            "db_backoff_until": self._db_backoff_until or None,
         }
 
     def clear(self) -> None:
         self._memory.clear()
+        self._redis.invalidate_prefix("llm:")
         for key in self._stats:
             self._stats[key] = 0
         self._db_backoff_until = 0.0
@@ -163,7 +187,7 @@ class LLMCache:
             client = get_supabase_client()
             response = (
                 client.table("llm_cache")
-                .select("cache_key,response")
+                .select("cache_key,response,expires_at")
                 .order("hit_count", desc=True)
                 .limit(self._config.llm_prewarm_limit)
                 .execute()
@@ -173,27 +197,31 @@ class LLMCache:
             self._mark_db_failure(exc)
             return 0
 
+        warmed = 0
         for entry in entries:
+            if self._is_expired(entry.get("expires_at")):
+                continue
             cache_key = entry.get("cache_key")
-            response = entry.get("response")
-            if not cache_key or response is None:
+            response_text = entry.get("response")
+            if not cache_key or response_text is None:
                 continue
             key = self._key(cache_key)
             self._memory.set(
                 key,
-                response,
+                response_text,
                 ttl_seconds=self._config.llm_ttl_seconds,
                 stale_seconds=self._config.llm_stale_seconds,
                 found=True,
             )
             self._redis.set(
                 key,
-                response,
+                response_text,
                 ttl_seconds=self._config.llm_ttl_seconds,
                 stale_seconds=self._config.llm_stale_seconds,
                 found=True,
             )
-        return len(entries)
+            warmed += 1
+        return warmed
 
     def _get_from_db(self, cache_key: str) -> Optional[str]:
         if not self._db_available():
@@ -202,15 +230,25 @@ class LLMCache:
             client = get_supabase_client()
             response = (
                 client.table("llm_cache")
-                .select("response,hit_count")
+                .select("response,hit_count,expires_at")
                 .eq("cache_key", cache_key)
                 .limit(1)
                 .execute()
             )
-            if response.data:
-                hit_count = response.data[0].get("hit_count", 0) + 1
-                client.table("llm_cache").update({"hit_count": hit_count}).eq("cache_key", cache_key).execute()
-                return response.data[0].get("response")
+            if not response.data:
+                return None
+
+            entry = response.data[0]
+            if self._is_expired(entry.get("expires_at")):
+                try:
+                    client.table("llm_cache").delete().eq("cache_key", cache_key).execute()
+                except Exception:
+                    pass
+                return None
+
+            hit_count = int(entry.get("hit_count") or 0) + 1
+            client.table("llm_cache").update({"hit_count": hit_count}).eq("cache_key", cache_key).execute()
+            return entry.get("response")
         except Exception as exc:
             self._mark_db_failure(exc)
         return None
@@ -227,6 +265,7 @@ class LLMCache:
             return
         try:
             client = get_supabase_client()
+            expires_at = datetime.now(timezone.utc) + timedelta(seconds=self._config.llm_ttl_seconds)
             client.table("llm_cache").upsert(
                 {
                     "cache_key": cache_key,
@@ -234,7 +273,7 @@ class LLMCache:
                     "response": response,
                     "health_issue_name": health_issue_name,
                     "symptom_name": symptom_name,
-                    "hit_count": 0,
+                    "expires_at": expires_at.isoformat(),
                 },
                 on_conflict="cache_key",
             ).execute()

@@ -5,7 +5,6 @@ Recommendation builder for health‑issue flow (case_1_track = "health_issue").
 import logging
 from typing import Any
 
-from ..llm_router import _fetch_by_ids, _get_dataset
 from .base import (
     to_text,
     doc_text,
@@ -14,6 +13,7 @@ from .base import (
     pick_higher_dosage,
     question_product_decisions_by_symptom,
 )
+from .data_access import fetch_by_ids, get_dataset
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ def _build_baseline_products(session: dict) -> list[dict]:
     baseline_docs = health_issue.get("baseline_product_docs") or []
     baseline_doc_by_id = {doc.get("product_id"): doc for doc in baseline_docs if doc.get("product_id")}
 
-    products_by_id = {p.get("id"): p for p in _fetch_by_ids("products", product_ids)}
+    products_by_id = {p.get("id"): p for p in fetch_by_ids("products", product_ids)}
 
     items: list[dict] = []
     for product_id in product_ids:
@@ -87,7 +87,7 @@ def _build_baseline_remedies(session: dict) -> list[dict]:
     baseline_docs = health_issue.get("baseline_remedy_docs") or []
     baseline_doc_by_id = {doc.get("remedy_id"): doc for doc in baseline_docs if doc.get("remedy_id")}
 
-    remedies_by_id = {r.get("id"): r for r in _fetch_by_ids("remedies", remedy_ids)}
+    remedies_by_id = {r.get("id"): r for r in fetch_by_ids("remedies", remedy_ids)}
 
     items: list[dict] = []
     for remedy_id in remedy_ids:
@@ -115,7 +115,7 @@ def _build_health_issue_foods(session: dict) -> dict:
     include_links = health_issue.get("foods_to_include") or []
     avoid_links = health_issue.get("foods_to_avoid") or []
 
-    foods_by_id = {f.get("id"): f for f in _get_dataset("foods") if f.get("id")}
+    foods_by_id = {f.get("id"): f for f in get_dataset("foods") if f.get("id")}
 
     def _priority(raw: Any) -> int:
         if raw is None:
@@ -165,18 +165,18 @@ def _build_symptom_targeted(session: dict) -> list[dict]:
     health_issue = session.get("health_issue") or {}
     disease_id = health_issue.get("id")
 
-    disease_symptoms = _get_dataset("disease_symptoms")
+    disease_symptoms = get_dataset("disease_symptoms")
     disease_symptom_map = {
         link.get("symptom_id"): link
         for link in disease_symptoms
         if link.get("disease_id") == disease_id and link.get("symptom_id")
     }
 
-    symptoms_dataset = _get_dataset("symptoms")
+    symptoms_dataset = get_dataset("symptoms")
     symptoms_by_id = {s.get("id"): s for s in symptoms_dataset if s.get("id")}
 
-    products_by_id = {p.get("id"): p for p in _get_dataset("products") if p.get("id")}
-    remedies_by_id = {r.get("id"): r for r in _get_dataset("remedies") if r.get("id")}
+    products_by_id = {p.get("id"): p for p in get_dataset("products") if p.get("id")}
+    remedies_by_id = {r.get("id"): r for r in get_dataset("remedies") if r.get("id")}
     question_decisions_by_symptom = question_product_decisions_by_symptom(session)
 
     results: list[dict] = []
@@ -370,7 +370,7 @@ def _build_symptom_targeted(session: dict) -> list[dict]:
 def _build_safety_footer(session: dict) -> dict:
     health_issue = session.get("health_issue") or {}
     red_flag_ids = health_issue.get("red_flag_ids") or []
-    red_flags = _fetch_by_ids("red_flags", red_flag_ids)
+    red_flags = fetch_by_ids("red_flags", red_flag_ids)
 
     warnings = []
     for rf in red_flags:

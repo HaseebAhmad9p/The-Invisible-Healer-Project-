@@ -14,7 +14,7 @@ Rules:
 UPDATED (important):
 - This project uses ONLY case_type/case = 1 (or None initially).
 - Track identity is stored in session["case_1_track"] = "remedy"
-- We DO NOT set session["case"]=3 or session["case_3_track"] anymore.
+- We keep this flow entirely under case_1 / case_1_track.
 - Improved remedy matching so "Keto Diet" can match "Ketogenic Diet" etc:
     1) rem_* id token match (e.g. rem_keto_diet)
     2) find_entity_mentions match
@@ -28,6 +28,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from ....core.blocking_io import run_blocking_io, run_guarded_llm_call
 from ....orchestrator import get_orchestrator
 from ....schemas.chat import ChatApiResponse, ChatNormalResponse, ChatTurn
 from ....services.llm_service import client, LLM_MODEL, LLM_TEMPERATURE
@@ -291,7 +292,8 @@ def _answer_with_llm(user_message: str, ctx: dict[str, Any], missing_topics: set
     )
 
     try:
-        resp = client.chat.completions.create(
+        resp = run_guarded_llm_call(
+            client.chat.completions.create,
             model=LLM_MODEL,
             temperature=max(0.3, min(0.7, float(LLM_TEMPERATURE))),
             messages=[
@@ -393,7 +395,7 @@ async def handle_remedy_flow(
         )
         chat_turns.append(assistant_turn)
         if session_id:
-            session_manager.save_message(session_id, "assistant", bot_response)
+            await run_blocking_io(session_manager.save_message, session_id, "assistant", bot_response)
         return ChatNormalResponse(mode="normal", message=bot_response)
 
     # Lock case/track (ONLY case=1)
@@ -403,7 +405,7 @@ async def handle_remedy_flow(
 
     remedy = session.get("remedy")
     if not (isinstance(remedy, dict) and _clean_text(remedy.get("id"))):
-        remedy = _search_remedy(user_message)
+        remedy = await run_blocking_io(_search_remedy, user_message)
         if not remedy:
             msg = (
                 "I couldn’t find that remedy in my database.\n\n"
@@ -417,14 +419,14 @@ async def handle_remedy_flow(
             )
             chat_turns.append(assistant_turn)
             if session_id:
-                session_manager.save_message(session_id, "assistant", msg)
+                await run_blocking_io(session_manager.save_message, session_id, "assistant", msg)
             return ChatNormalResponse(mode="normal", message=msg)
 
         session["remedy"] = remedy
         session["remedy_id"] = remedy.get("id")
         session["state"] = "remedy"
 
-    mentioned = _search_remedy(user_message)
+    mentioned = await run_blocking_io(_search_remedy, user_message)
     if (
         mentioned
         and _clean_text(mentioned.get("id"))
@@ -435,7 +437,7 @@ async def handle_remedy_flow(
         session["remedy_id"] = remedy.get("id")
         session["state"] = "remedy"
 
-    bot_response = _final_remedy_answer(user_message, remedy)
+    bot_response = await run_blocking_io(_final_remedy_answer, user_message, remedy)
 
     assistant_turn = ChatTurn(
         count=turn_number,
@@ -446,6 +448,6 @@ async def handle_remedy_flow(
     chat_turns.append(assistant_turn)
 
     if session_id:
-        session_manager.save_message(session_id, "assistant", bot_response)
+        await run_blocking_io(session_manager.save_message, session_id, "assistant", bot_response)
 
     return ChatNormalResponse(mode="normal", message=bot_response)

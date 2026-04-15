@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { TIPTAP_EXTENSIONS, stripHtml, MiniToolbar, IngredientEditor } from "../components/TipTapUtils";
 import AdminShell from "@/layouts/AdminShell";
 import MultiSelect from "../components/MultiSelect";
 import ContentEditorCallout from "../components/ContentEditorCallout";
+import { HealthIssueQuestionsWorkspace } from "../components/HealthIssueQuestionsWorkspace";
 import { adminApi } from "../api/adminApi";
 import { generateHealthIssueId } from "../utils/idGenerator";
 import { getErrorMessage } from "../utils/errorMessage";
@@ -15,11 +16,13 @@ import type {
   DiseaseSymptomLinkInput,
   EmbeddedQuestion,
   Food,
+  QuestionAnswerLogicRule,
   QuestionType,
   QuestionFlowDecision,
   QuestionProductDecision,
   HealthIssue,
   HealthIssuePayload,
+  HealthIssueSummary,
   HealthIssueFoodLinkInput,
   HealthIssueStatus,
   IngredientDoc,
@@ -30,6 +33,7 @@ import type {
   SeverityClass,
   SymptomRemedyDoc,
   Symptom,
+  SymptomSummary,
   Typicality,
   FoodRelationshipType,
 } from "../types";
@@ -99,6 +103,14 @@ const parseQuestionOptions = (value: string) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const toHealthIssueSummary = (issue: HealthIssue): HealthIssueSummary => ({
+  id: issue.id,
+  name: issue.name,
+  category_id: issue.category_id,
+  status: issue.status,
+  metadata: issue.metadata,
+});
+
 const normalizeQuestionProductDecisions = (
   products?: QuestionProductDecision[],
 ): QuestionProductDecision[] => {
@@ -114,13 +126,17 @@ const normalizeQuestionProductDecisions = (
 
 const normalizeQuestionFlowDecision = (
   decision?: QuestionFlowDecision,
+  idMap?: Map<string, string>,
 ): QuestionFlowDecision | undefined => {
   if (!decision) return undefined;
 
   const products = normalizeQuestionProductDecisions(decision.products);
-  const askNext = decision.ask_next === false ? false : undefined;
   const stopQuestions = decision.stop_questions ? true : undefined;
-  const nextQuestionId = String(decision.next_question_id ?? "").trim() || undefined;
+  const askNext = stopQuestions ? false : undefined;
+  const rawNextQuestionId = String(decision.next_question_id ?? "").trim();
+  const nextQuestionId = rawNextQuestionId
+    ? idMap?.get(rawNextQuestionId) ?? rawNextQuestionId
+    : undefined;
 
   if (!products.length && askNext === undefined && !stopQuestions && !nextQuestionId) {
     return undefined;
@@ -134,6 +150,35 @@ const normalizeQuestionFlowDecision = (
   };
 };
 
+const normalizeQuestionAnswerLogic = (
+  rules?: QuestionAnswerLogicRule[],
+  idMap?: Map<string, string>,
+): QuestionAnswerLogicRule[] => {
+  if (!Array.isArray(rules)) return [];
+
+  return rules
+    .map((rule, index): QuestionAnswerLogicRule | null => {
+      const decision = normalizeQuestionFlowDecision(rule.decision, idMap);
+      const operator = String(rule.operator ?? "").trim();
+      const value = String(rule.value ?? "").trim() || undefined;
+      const valueTo = String(rule.value_to ?? "").trim() || undefined;
+      const id = String(rule.id ?? "").trim() || `rule_${index + 1}`;
+
+      if (!decision && !value && !valueTo) {
+        return null;
+      }
+
+      return {
+        id,
+        operator: operator as QuestionAnswerLogicRule["operator"],
+        value,
+        value_to: valueTo,
+        decision,
+      } satisfies QuestionAnswerLogicRule;
+    })
+    .filter((rule): rule is QuestionAnswerLogicRule => Boolean(rule));
+};
+
 const createEmptyQuestion = (index: number): EmbeddedQuestion => ({
   id: `q${index + 1}`,
   text: "",
@@ -143,14 +188,25 @@ const createEmptyQuestion = (index: number): EmbeddedQuestion => ({
   order: index + 1,
 });
 
-const normalizeQuestions = (questions: EmbeddedQuestion[]): EmbeddedQuestion[] =>
-  questions.map((question, index) => ({
+const normalizeQuestions = (questions: EmbeddedQuestion[]): EmbeddedQuestion[] => {
+  const idMap = new Map<string, string>();
+
+  questions.forEach((question, index) => {
+    const currentId = String(question.id ?? "").trim();
+    if (currentId) {
+      idMap.set(currentId, `q${index + 1}`);
+    }
+  });
+
+  return questions.map((question, index) => ({
     ...question,
     id: `q${index + 1}`,
     order: index + 1,
-    on_yes: normalizeQuestionFlowDecision(question.on_yes),
-    on_no: normalizeQuestionFlowDecision(question.on_no),
+    on_yes: normalizeQuestionFlowDecision(question.on_yes, idMap),
+    on_no: normalizeQuestionFlowDecision(question.on_no, idMap),
+    answer_logic: normalizeQuestionAnswerLogic(question.answer_logic, idMap),
   }));
+};
 
 const uniqueValues = (items: string[]): string[] => Array.from(new Set(items.filter(Boolean)));
 
@@ -159,7 +215,6 @@ const createRelatedSymptom = (): DiseaseSymptomLinkInput => ({
   weight: 0.5,
   is_hallmark: false,
   typical: "common",
-  questions: [],
   doc_ingredient_chunks: [],
   doc_remedy_chunks: [],
 });
@@ -458,14 +513,26 @@ const HealthIssueQuestionsDialog = ({
                                   <label className="inline-flex items-center gap-2 text-xs text-[hsl(var(--text-secondary))]">
                                     <Switch
                                       checked={branch.ask_next !== false}
-                                      onCheckedChange={(checked) => updateBranch(index, key, { ask_next: checked })}
+                                      onCheckedChange={(checked) =>
+                                        updateBranch(index, key, {
+                                          ask_next: checked,
+                                          stop_questions: checked ? false : true,
+                                          next_question_id: checked ? branch.next_question_id : undefined,
+                                        })
+                                      }
                                     />
                                     Ask next question
                                   </label>
                                   <label className="inline-flex items-center gap-2 text-xs text-[hsl(var(--text-secondary))]">
                                     <Switch
                                       checked={Boolean(branch.stop_questions)}
-                                      onCheckedChange={(checked) => updateBranch(index, key, { stop_questions: checked })}
+                                      onCheckedChange={(checked) =>
+                                        updateBranch(index, key, {
+                                          stop_questions: checked,
+                                          ask_next: checked ? false : true,
+                                          next_question_id: checked ? undefined : branch.next_question_id,
+                                        })
+                                      }
                                     />
                                     Stop questions
                                   </label>
@@ -478,6 +545,8 @@ const HealthIssueQuestionsDialog = ({
                                     onChange={(event) =>
                                       updateBranch(index, key, {
                                         next_question_id: event.target.value || undefined,
+                                        ask_next: true,
+                                        stop_questions: false,
                                       })
                                     }
                                     placeholder="e.g. q2"
@@ -954,368 +1023,6 @@ const SymptomDocDialog = ({
   );
 };
 
-const SymptomQuestionsDialog = ({
-  open,
-  symptomName,
-  healthIssueName,
-  initialQuestions,
-  products,
-  onSave,
-  onClose,
-}: {
-  open: boolean;
-  symptomName: string;
-  healthIssueName: string;
-  initialQuestions: EmbeddedQuestion[];
-  products: Product[];
-  onSave: (questions: EmbeddedQuestion[]) => void;
-  onClose: () => void;
-}) => {
-  type BranchKey = "on_yes" | "on_no";
-
-  const [questions, setQuestions] = useState<EmbeddedQuestion[]>(normalizeQuestions(initialQuestions));
-
-  useEffect(() => {
-    setQuestions(normalizeQuestions(initialQuestions));
-  }, [open, initialQuestions]);
-
-  const addQuestion = () => {
-    setQuestions((prev) => [...prev, createEmptyQuestion(prev.length)]);
-  };
-
-  const updateQuestion = (index: number, patch: Partial<EmbeddedQuestion>) => {
-    setQuestions((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
-  };
-
-  const removeQuestion = (index: number) => {
-    setQuestions((prev) => normalizeQuestions(prev.filter((_, idx) => idx !== index)));
-  };
-
-  const updateBranch = (index: number, branchKey: BranchKey, patch: Partial<QuestionFlowDecision>) => {
-    setQuestions((prev) =>
-      prev.map((item, idx) => {
-        if (idx !== index) return item;
-        const current = item[branchKey] ?? {};
-        const nextBranch: QuestionFlowDecision = { ...current, ...patch };
-        return { ...item, [branchKey]: nextBranch };
-      }),
-    );
-  };
-
-  const addBranchProduct = (index: number, branchKey: BranchKey) => {
-    setQuestions((prev) =>
-      prev.map((item, idx) => {
-        if (idx !== index) return item;
-        const current = item[branchKey] ?? {};
-        const nextProducts = [
-          ...(current.products ?? []),
-          { product_id: "", dosage: "", reason: "" } satisfies QuestionProductDecision,
-        ];
-        return { ...item, [branchKey]: { ...current, products: nextProducts } };
-      }),
-    );
-  };
-
-  const updateBranchProduct = (
-    index: number,
-    branchKey: BranchKey,
-    productIndex: number,
-    patch: Partial<QuestionProductDecision>,
-  ) => {
-    setQuestions((prev) =>
-      prev.map((item, idx) => {
-        if (idx !== index) return item;
-        const current = item[branchKey] ?? {};
-        const nextProducts = (current.products ?? []).map((product, pIdx) =>
-          pIdx === productIndex ? { ...product, ...patch } : product,
-        );
-        return { ...item, [branchKey]: { ...current, products: nextProducts } };
-      }),
-    );
-  };
-
-  const removeBranchProduct = (index: number, branchKey: BranchKey, productIndex: number) => {
-    setQuestions((prev) =>
-      prev.map((item, idx) => {
-        if (idx !== index) return item;
-        const current = item[branchKey] ?? {};
-        const nextProducts = (current.products ?? []).filter((_, pIdx) => pIdx !== productIndex);
-        return { ...item, [branchKey]: { ...current, products: nextProducts } };
-      }),
-    );
-  };
-
-  const handleSave = () => {
-    onSave(normalizeQuestions(questions));
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
-      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Symptom Questions — {symptomName}</DialogTitle>
-          <DialogDescription>
-            Questions here are asked only when <strong>{symptomName}</strong> is evaluated under{" "}
-            <strong>{healthIssueName || "this health issue"}</strong>.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-[hsl(var(--text-secondary))]">
-              Configure intake questions for this health-issue symptom link.
-            </p>
-            <Button variant="outline" size="sm" onClick={addQuestion}>
-              + Add Question
-            </Button>
-          </div>
-
-          {questions.length === 0 ? (
-            <p className="text-sm text-[hsl(var(--text-tertiary))]">
-              No questions configured for this symptom link.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {questions.map((question, index) => (
-                <div
-                  key={`${question.id}-${index}`}
-                  className="rounded-[12px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-3 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-[hsl(var(--text-primary))]">
-                      Question {index + 1}
-                    </span>
-                    <Button variant="outline" size="sm" onClick={() => removeQuestion(index)}>
-                      Remove
-                    </Button>
-                  </div>
-
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="md:col-span-2">
-                      <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Question Text *</label>
-                      <Input
-                        value={question.text}
-                        onChange={(event) => updateQuestion(index, { text: event.target.value })}
-                        placeholder="Enter the question"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Type</label>
-                      <Select
-                        value={question.type}
-                        onValueChange={(value: QuestionType) => updateQuestion(index, { type: value })}
-                      >
-                        <SelectTrigger className="h-10 rounded-[12px] border border-[hsl(var(--stroke-100))] bg-[hsl(var(--surface-600))]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {QUESTION_TYPES.map((type) => (
-                            <SelectItem key={type.value} value={type.value}>
-                              {type.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div>
-                      <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Help Text</label>
-                      <Input
-                        value={question.help_text || ""}
-                        onChange={(event) => updateQuestion(index, { help_text: event.target.value || undefined })}
-                        placeholder="Optional help text"
-                      />
-                    </div>
-
-                    {(question.type === "single_choice" || question.type === "multi_choice") && (
-                      <div className="md:col-span-2">
-                        <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">
-                          Options (one per line)
-                        </label>
-                        <Textarea
-                          value={(question.options || []).join("\n")}
-                          onChange={(event) =>
-                            updateQuestion(index, { options: parseQuestionOptions(event.target.value) })
-                          }
-                          className="min-h-[90px]"
-                          placeholder="Option 1&#10;Option 2"
-                        />
-                      </div>
-                    )}
-
-                    {(question.type === "duration" || question.type === "numeric") && (
-                      <div>
-                        <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Units</label>
-                        <Input
-                          value={question.units || ""}
-                          onChange={(event) => updateQuestion(index, { units: event.target.value || undefined })}
-                          placeholder="e.g. days, mg"
-                        />
-                      </div>
-                    )}
-
-                    <div className="md:col-span-2 space-y-3">
-                      <label className="block text-xs text-[hsl(var(--text-tertiary))]">Yes/No Branch Actions</label>
-
-                      {question.type !== "yes_no" ? (
-                        <p className="text-xs text-[hsl(var(--text-tertiary))] rounded-[10px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-600))] p-2">
-                          Set question type to <strong>Yes/No</strong> to configure branch actions.
-                        </p>
-                      ) : (
-                        <div className="grid gap-3 md:grid-cols-2">
-                          {([
-                            { key: "on_yes" as const, label: "When answer is YES" },
-                            { key: "on_no" as const, label: "When answer is NO" },
-                          ] as const).map(({ key, label }) => {
-                            const branch = question[key] ?? {};
-                            const branchProducts = branch.products ?? [];
-                            return (
-                              <div
-                                key={`${question.id}-${key}`}
-                                className="rounded-[12px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-600))] p-3 space-y-3"
-                              >
-                                <p className="text-xs font-medium text-[hsl(var(--text-secondary))]">{label}</p>
-
-                                <div className="flex flex-wrap items-center gap-4">
-                                  <label className="inline-flex items-center gap-2 text-xs text-[hsl(var(--text-secondary))]">
-                                    <Switch
-                                      checked={branch.ask_next !== false}
-                                      onCheckedChange={(checked) => updateBranch(index, key, { ask_next: checked })}
-                                    />
-                                    Ask next question
-                                  </label>
-                                  <label className="inline-flex items-center gap-2 text-xs text-[hsl(var(--text-secondary))]">
-                                    <Switch
-                                      checked={Boolean(branch.stop_questions)}
-                                      onCheckedChange={(checked) => updateBranch(index, key, { stop_questions: checked })}
-                                    />
-                                    Stop questions
-                                  </label>
-                                </div>
-
-                                <div>
-                                  <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Jump to question ID (optional)</label>
-                                  <Input
-                                    value={branch.next_question_id || ""}
-                                    onChange={(event) =>
-                                      updateBranch(index, key, {
-                                        next_question_id: event.target.value || undefined,
-                                      })
-                                    }
-                                    placeholder="e.g. q2"
-                                  />
-                                </div>
-
-                                <div className="space-y-2">
-                                  <div className="flex items-center justify-between">
-                                    <p className="text-xs text-[hsl(var(--text-tertiary))]">
-                                      Products to apply from this answer
-                                    </p>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => addBranchProduct(index, key)}
-                                    >
-                                      + Add Product
-                                    </Button>
-                                  </div>
-
-                                  {branchProducts.length === 0 ? (
-                                    <p className="text-xs text-[hsl(var(--text-tertiary))]">No products added for this branch.</p>
-                                  ) : (
-                                    <div className="space-y-2">
-                                      {branchProducts.map((decision, productIndex) => (
-                                        <div
-                                          key={`${question.id}-${key}-product-${productIndex}`}
-                                          className="rounded-[10px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-2 space-y-2"
-                                        >
-                                          <div className="flex items-center justify-between gap-2">
-                                            <div className="flex-1">
-                                              <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Product</label>
-                                              <Select
-                                                value={decision.product_id || "__none"}
-                                                onValueChange={(value) =>
-                                                  updateBranchProduct(index, key, productIndex, {
-                                                    product_id: value === "__none" ? "" : value,
-                                                  })
-                                                }
-                                              >
-                                                <SelectTrigger className="h-9 rounded-[10px] border border-[hsl(var(--stroke-100))] bg-[hsl(var(--surface-600))]">
-                                                  <SelectValue placeholder="Select product" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                  <SelectItem value="__none">Select product</SelectItem>
-                                                  {products.map((product) => (
-                                                    <SelectItem key={product.id} value={product.id}>
-                                                      {product.name}
-                                                    </SelectItem>
-                                                  ))}
-                                                </SelectContent>
-                                              </Select>
-                                            </div>
-                                            <Button
-                                              type="button"
-                                              size="sm"
-                                              variant="outline"
-                                              onClick={() => removeBranchProduct(index, key, productIndex)}
-                                            >
-                                              Remove
-                                            </Button>
-                                          </div>
-
-                                          <div className="grid gap-2 md:grid-cols-2">
-                                            <div>
-                                              <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Dosage</label>
-                                              <Input
-                                                value={decision.dosage || ""}
-                                                onChange={(event) =>
-                                                  updateBranchProduct(index, key, productIndex, {
-                                                    dosage: event.target.value || undefined,
-                                                  })
-                                                }
-                                                placeholder="Optional dosage override"
-                                              />
-                                            </div>
-                                            <div>
-                                              <label className="block text-xs text-[hsl(var(--text-tertiary))] mb-1">Reason</label>
-                                              <Input
-                                                value={decision.reason || ""}
-                                                onChange={(event) =>
-                                                  updateBranchProduct(index, key, productIndex, {
-                                                    reason: event.target.value || undefined,
-                                                  })
-                                                }
-                                                placeholder="Why selected from this answer"
-                                              />
-                                            </div>
-                                          </div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave}>Save Questions</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
 /** Dialog for editing a baseline product doc (whole-product doc + per-ingredient chunks) */
 const BaselineProductDocDialog = ({
   open,
@@ -1600,9 +1307,9 @@ const FoodDocDialog = ({
 };
 
 const HealthIssuesPage = () => {
-  const [healthIssues, setHealthIssues] = useState<HealthIssue[]>([]);
+  const [healthIssues, setHealthIssues] = useState<HealthIssueSummary[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [symptoms, setSymptoms] = useState<Symptom[]>([]);
+  const [symptoms, setSymptoms] = useState<SymptomSummary[]>([]);
   const [redFlags, setRedFlags] = useState<RedFlag[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [remedies, setRemedies] = useState<Remedy[]>([]);
@@ -1613,10 +1320,10 @@ const HealthIssuesPage = () => {
   const [aliasesText, setAliasesText] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<HealthIssue | null>(null);
+  const [selectedIssue, setSelectedIssue] = useState<HealthIssue | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<HealthIssueSummary | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [docDialogIndex, setDocDialogIndex] = useState<number | null>(null);
-  const [questionDialogIndex, setQuestionDialogIndex] = useState<number | null>(null);
   const [healthIssueQuestionsOpen, setHealthIssueQuestionsOpen] = useState(false);
   const [symptomTemplateId, setSymptomTemplateId] = useState<string>("none");
   const [baselineProductDocId, setBaselineProductDocId] = useState<string | null>(null);
@@ -1624,19 +1331,47 @@ const HealthIssuesPage = () => {
   const [categoryDocOpen, setCategoryDocOpen] = useState(false);
   const [foodDocTarget, setFoodDocTarget] = useState<{ type: "include" | "avoid"; index: number } | null>(null);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const isEditing = Boolean(selectedId);
   const hasSymptoms = symptoms.length > 0;
+  const isQuestionDesignerOpen = searchParams.get("editor") === "questions";
 
   const existingIds = useMemo(() => healthIssues.map((issue) => issue.id), [healthIssues]);
-  const selectedIssue = useMemo(
-    () => healthIssues.find((issue) => issue.id === selectedId) ?? null,
-    [healthIssues, selectedId],
-  );
 
   const categoryMap = useMemo(() => {
     return new Map(categories.map((category) => [category.id, category.name]));
   }, [categories]);
+
+  const questionStats = useMemo(() => {
+    const totalQuestions = formState.questions.length;
+    const branchingQuestions = formState.questions.filter(
+      (question) => question.type === "yes_no" || (question.answer_logic?.length ?? 0) > 0,
+    ).length;
+    const productActions = formState.questions.reduce((total, question) => {
+      const yesProducts = question.on_yes?.products?.length ?? 0;
+      const noProducts = question.on_no?.products?.length ?? 0;
+      const ruleProducts = (question.answer_logic ?? []).reduce(
+        (ruleTotal, rule) => ruleTotal + (rule.decision?.products?.length ?? 0),
+        0,
+      );
+      return total + yesProducts + noProducts + ruleProducts;
+    }, 0);
+
+    return { totalQuestions, branchingQuestions, productActions };
+  }, [formState.questions]);
+
+  const openQuestionDesigner = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("editor", "questions");
+    setSearchParams(nextParams);
+  };
+
+  const closeQuestionDesigner = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("editor");
+    setSearchParams(nextParams);
+  };
 
 
   const filteredIssues = useMemo(() => {
@@ -1694,12 +1429,12 @@ const HealthIssuesPage = () => {
         symptomsData,
         foodsData,
       ] = await Promise.all([
-        adminApi.listHealthIssues(),
+        adminApi.listHealthIssueSummaries(),
         adminApi.listCategories(),
         adminApi.listRedFlags(),
         adminApi.listProducts(),
         adminApi.listRemedies(),
-        adminApi.listSymptoms(),
+        adminApi.listSymptomSummaries(),
         adminApi.listFoods(),
       ]);
       setHealthIssues(healthIssuesData);
@@ -1728,71 +1463,79 @@ const HealthIssuesPage = () => {
     setAliasesText("");
     setErrors({});
     setSelectedId(null);
+    setSelectedIssue(null);
     setDocDialogIndex(null);
-    setQuestionDialogIndex(null);
     setHealthIssueQuestionsOpen(false);
     setSymptomTemplateId("none");
+    closeQuestionDesigner();
   };
 
-  const handleEdit = (issue: HealthIssue) => {
-    // Create a copy of the issue with questions field (if it exists in the API response)
-    const issueWithQuestions = issue as HealthIssue & { questions?: EmbeddedQuestion[] };
-    
-    setSelectedId(issue.id);
-    setFormState({
-      id: issue.id,
-      name: issue.name,
-      category_id: issue.category_id,
-      category_doc_html: issue.category_doc_html ?? "",
-      category_doc_text: issue.category_doc_text ?? "",
-      why_do_i_have_html: issue.why_do_i_have_html ?? "",
-      why_do_i_have_text: issue.why_do_i_have_text ?? "",
-      overview: issue.overview,
-      content_html: issue.content_html ?? "",
-      content_text: issue.content_text ?? "",
-      content_json: issue.content_json,
-      aliases: issue.aliases,
-      severity_class: issue.severity_class,
-      red_flag_ids: issue.red_flag_ids,
-      baseline_product_ids: issue.baseline_product_ids,
-      baseline_remedy_ids: issue.baseline_remedy_ids,
-      baseline_product_docs: issue.baseline_product_docs ?? [],
-      baseline_remedy_docs: issue.baseline_remedy_docs ?? [],
-      status: issue.status,
-      questions: normalizeQuestions(issueWithQuestions.questions ?? []),
-      related_symptoms: issue.related_symptoms.map((link) => ({
-        symptom_id: link.symptom_id,
-        weight: link.weight,
-        is_hallmark: link.is_hallmark,
-        typical: link.typical,
-        questions: normalizeQuestions(link.questions ?? []),
-        doc_hi_sym_html: link.doc_hi_sym_html,
-        doc_hi_sym_text: link.doc_hi_sym_text,
-        doc_ingredient_chunks: link.doc_ingredient_chunks,
-        doc_remedy_chunks: link.doc_remedy_chunks,
-      })),
-      foods_to_include: (issue.foods_to_include || []).map((link) => ({
-        food_id: link.food_id,
-        relationship_type: "include" as FoodRelationshipType,
-        priority: link.priority,
-        reason: link.reason,
-        notes: link.notes,
-        doc_html: link.doc_html,
-        doc_text: link.doc_text,
-      })),
-      foods_to_avoid: (issue.foods_to_avoid || []).map((link) => ({
-        food_id: link.food_id,
-        relationship_type: "avoid" as FoodRelationshipType,
-        priority: link.priority,
-        reason: link.reason,
-        notes: link.notes,
-        doc_html: link.doc_html,
-        doc_text: link.doc_text,
-      })),
-    });
-    setAliasesText(issue.aliases.join(", "));
-    setErrors({});
-    setSymptomTemplateId("none");
+  const handleEdit = async (issue: HealthIssueSummary) => {
+    closeQuestionDesigner();
+    setIsLoading(true);
+    try {
+      const fullIssue = await adminApi.getHealthIssue(issue.id);
+      setSelectedIssue(fullIssue);
+      setSelectedId(fullIssue.id);
+      setFormState({
+        id: fullIssue.id,
+        name: fullIssue.name,
+        category_id: fullIssue.category_id,
+        category_doc_html: fullIssue.category_doc_html ?? "",
+        category_doc_text: fullIssue.category_doc_text ?? "",
+        why_do_i_have_html: fullIssue.why_do_i_have_html ?? "",
+        why_do_i_have_text: fullIssue.why_do_i_have_text ?? "",
+        overview: fullIssue.overview,
+        content_html: fullIssue.content_html ?? "",
+        content_text: fullIssue.content_text ?? "",
+        content_json: fullIssue.content_json,
+        aliases: fullIssue.aliases,
+        severity_class: fullIssue.severity_class,
+        red_flag_ids: fullIssue.red_flag_ids,
+        baseline_product_ids: fullIssue.baseline_product_ids,
+        baseline_remedy_ids: fullIssue.baseline_remedy_ids,
+        baseline_product_docs: fullIssue.baseline_product_docs ?? [],
+        baseline_remedy_docs: fullIssue.baseline_remedy_docs ?? [],
+        status: fullIssue.status,
+        questions: normalizeQuestions(fullIssue.questions ?? []),
+        related_symptoms: fullIssue.related_symptoms.map((link) => ({
+          symptom_id: link.symptom_id,
+          weight: link.weight,
+          is_hallmark: link.is_hallmark,
+          typical: link.typical,
+          doc_hi_sym_html: link.doc_hi_sym_html,
+          doc_hi_sym_text: link.doc_hi_sym_text,
+          doc_ingredient_chunks: link.doc_ingredient_chunks,
+          doc_remedy_chunks: link.doc_remedy_chunks,
+        })),
+        foods_to_include: (fullIssue.foods_to_include || []).map((link) => ({
+          food_id: link.food_id,
+          relationship_type: "include" as FoodRelationshipType,
+          priority: link.priority,
+          reason: link.reason,
+          notes: link.notes,
+          doc_html: link.doc_html,
+          doc_text: link.doc_text,
+        })),
+        foods_to_avoid: (fullIssue.foods_to_avoid || []).map((link) => ({
+          food_id: link.food_id,
+          relationship_type: "avoid" as FoodRelationshipType,
+          priority: link.priority,
+          reason: link.reason,
+          notes: link.notes,
+          doc_html: link.doc_html,
+          doc_text: link.doc_text,
+        })),
+      });
+      setAliasesText(fullIssue.aliases.join(", "));
+      setErrors({});
+      setSymptomTemplateId("none");
+    } catch (error) {
+      console.error(error);
+      toast(getErrorMessage(error, "Failed to load health issue details"));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const addRelatedSymptom = () => {
@@ -1816,15 +1559,24 @@ const HealthIssuesPage = () => {
     }));
   };
 
-  const applySymptomTemplate = () => {
+  const applySymptomTemplate = async () => {
     if (symptomTemplateId === "none") {
       toast("Select a symptom first.");
       return;
     }
 
-    const symptom = symptoms.find((item) => item.id === symptomTemplateId);
-    if (!symptom) {
+    const symptomSummary = symptoms.find((item) => item.id === symptomTemplateId);
+    if (!symptomSummary) {
       toast("Selected symptom not found.");
+      return;
+    }
+
+    let symptom: Symptom;
+    try {
+      symptom = await adminApi.getSymptom(symptomSummary.id);
+    } catch (error) {
+      console.error(error);
+      toast(getErrorMessage(error, "Failed to load symptom template"));
       return;
     }
 
@@ -1942,6 +1694,12 @@ const HealthIssuesPage = () => {
     const knownProductIds = new Set(products.map((product) => product.id));
     
     if (payload.questions && Array.isArray(payload.questions)) {
+      const knownQuestionIds = new Set(
+        payload.questions
+          .map((question: EmbeddedQuestion) => String(question.id ?? "").trim())
+          .filter(Boolean),
+      );
+
       for (let questionIndex = 0; questionIndex < payload.questions.length; questionIndex += 1) {
         const question = payload.questions[questionIndex];
         if (!question) continue;
@@ -1959,18 +1717,23 @@ const HealthIssuesPage = () => {
           break;
         }
 
-        const branchChecks: Array<{ label: "YES" | "NO"; branch?: QuestionFlowDecision }> = [
-          { label: "YES", branch: question.on_yes },
-          { label: "NO", branch: question.on_no },
-        ];
-
-        for (const { label, branch } of branchChecks) {
-          if (!branch) continue;
+        const validateDecision = (label: string, branch?: QuestionFlowDecision) => {
+          if (!branch) return true;
 
           const nextQuestionId = branch.next_question_id?.trim();
           if (nextQuestionId && !validQuestionIdPattern.test(nextQuestionId)) {
             nextErrors[`questions_${questionIndex}`] = `Invalid next question id in ${label} branch (question ${questionIndex + 1}). Use format like q2`;
-            break;
+            return false;
+          }
+
+          if (nextQuestionId && !knownQuestionIds.has(nextQuestionId)) {
+            nextErrors[`questions_${questionIndex}`] = `Unknown next question "${nextQuestionId}" in ${label} branch (question ${questionIndex + 1})`;
+            return false;
+          }
+
+          if (nextQuestionId && branch.stop_questions) {
+            nextErrors[`questions_${questionIndex}`] = `${label} branch cannot both jump to another question and stop remaining questions (question ${questionIndex + 1})`;
+            return false;
           }
 
           const branchProducts = branch.products ?? [];
@@ -1979,17 +1742,29 @@ const HealthIssuesPage = () => {
             const productId = String(branchProduct.product_id ?? "").trim();
             if (!productId) {
               nextErrors[`questions_${questionIndex}`] = `Select a product in ${label} branch (question ${questionIndex + 1}, product ${branchProductIndex + 1})`;
-              break;
+              return false;
             }
             if (!knownProductIds.has(productId)) {
               nextErrors[`questions_${questionIndex}`] = `Unknown product id "${productId}" in ${label} branch (question ${questionIndex + 1})`;
-              break;
+              return false;
             }
           }
 
-          if (nextErrors[`questions_${questionIndex}`]) {
-            break;
-          }
+          return true;
+        };
+
+        const decisionChecks: Array<{ label: string; branch?: QuestionFlowDecision }> = question.type === "yes_no"
+          ? [
+              { label: "YES", branch: question.on_yes },
+              { label: "NO", branch: question.on_no },
+            ]
+          : (question.answer_logic ?? []).map((rule: QuestionAnswerLogicRule, ruleIndex: number) => ({
+              label: `rule ${ruleIndex + 1}`,
+              branch: rule.decision,
+            }));
+
+        for (const { label, branch } of decisionChecks) {
+          if (!validateDecision(label, branch)) break;
         }
 
         if (nextErrors[`questions_${questionIndex}`]) {
@@ -2021,66 +1796,6 @@ const HealthIssuesPage = () => {
         .filter((value): value is number => value !== null);
       nextErrors.related_symptoms = `Each related symptom must be unique (duplicate row${duplicateRows.length > 1 ? "s" : ""}: ${duplicateRows.join(", ")})`;
     }
-    if (!nextErrors.related_symptoms) {
-      for (let rowIndex = 0; rowIndex < payload.related_symptoms.length; rowIndex += 1) {
-        const link = payload.related_symptoms[rowIndex];
-        const questions = link.questions ?? [];
-        for (let questionIndex = 0; questionIndex < questions.length; questionIndex += 1) {
-          const question = questions[questionIndex];
-          if (!question.text?.trim()) {
-            nextErrors.related_symptoms = `Question text is required (symptom row ${rowIndex + 1}, question ${questionIndex + 1})`;
-            break;
-          }
-          if (
-            (question.type === "single_choice" || question.type === "multi_choice")
-            && (question.options ?? []).length < 2
-          ) {
-            nextErrors.related_symptoms = `Choice questions need at least 2 options (symptom row ${rowIndex + 1}, question ${questionIndex + 1})`;
-            break;
-          }
-
-          const branchChecks: Array<{ label: "YES" | "NO"; branch?: QuestionFlowDecision }> = [
-            { label: "YES", branch: question.on_yes },
-            { label: "NO", branch: question.on_no },
-          ];
-
-          for (const { label, branch } of branchChecks) {
-            if (!branch) continue;
-
-            const nextQuestionId = branch.next_question_id?.trim();
-            if (nextQuestionId && !validQuestionIdPattern.test(nextQuestionId)) {
-              nextErrors.related_symptoms = `Invalid next question id in ${label} branch (symptom row ${rowIndex + 1}, question ${questionIndex + 1}). Use format like q2`;
-              break;
-            }
-
-            const branchProducts = branch.products ?? [];
-            for (let branchProductIndex = 0; branchProductIndex < branchProducts.length; branchProductIndex += 1) {
-              const branchProduct = branchProducts[branchProductIndex];
-              const productId = String(branchProduct.product_id ?? "").trim();
-              if (!productId) {
-                nextErrors.related_symptoms = `Select a product in ${label} branch (symptom row ${rowIndex + 1}, question ${questionIndex + 1}, product ${branchProductIndex + 1})`;
-                break;
-              }
-              if (!knownProductIds.has(productId)) {
-                nextErrors.related_symptoms = `Unknown product id "${productId}" in ${label} branch (symptom row ${rowIndex + 1}, question ${questionIndex + 1})`;
-                break;
-              }
-            }
-
-            if (nextErrors.related_symptoms) {
-              break;
-            }
-          }
-
-          if (nextErrors.related_symptoms) {
-            break;
-          }
-        }
-        if (nextErrors.related_symptoms) {
-          break;
-        }
-      }
-    }
     return nextErrors;
   };
 
@@ -2107,13 +1822,14 @@ const HealthIssuesPage = () => {
     try {
       if (isEditing && selectedId) {
         const updated = await adminApi.updateHealthIssue(selectedId, payload as HealthIssuePayload);
-        setHealthIssues((prev) => prev.map((issue) => (issue.id === updated.id ? updated : issue)));
+        setHealthIssues((prev) => prev.map((issue) => (issue.id === updated.id ? toHealthIssueSummary(updated) : issue)));
+        setSelectedIssue(updated);
         toast("Saved");
       } else {
         const created = await adminApi.createHealthIssue(payload as HealthIssuePayload);
-        setHealthIssues((prev) => [...prev, created]);
+        setHealthIssues((prev) => [...prev, toHealthIssueSummary(created)]);
         setSelectedId(created.id);
-        const createdWithQuestions = created as HealthIssue & { questions?: EmbeddedQuestion[] };
+        setSelectedIssue(created);
         setFormState({
           id: created.id,
           name: created.name,
@@ -2134,13 +1850,12 @@ const HealthIssuesPage = () => {
           baseline_product_docs: created.baseline_product_docs ?? [],
           baseline_remedy_docs: created.baseline_remedy_docs ?? [],
           status: created.status,
-          questions: normalizeQuestions(createdWithQuestions.questions ?? []),
+          questions: normalizeQuestions(created.questions ?? []),
           related_symptoms: created.related_symptoms.map((link) => ({
             symptom_id: link.symptom_id,
             weight: link.weight,
             is_hallmark: link.is_hallmark,
             typical: link.typical,
-            questions: normalizeQuestions(link.questions ?? []),
             doc_hi_sym_html: link.doc_hi_sym_html,
             doc_hi_sym_text: link.doc_hi_sym_text,
             doc_ingredient_chunks: link.doc_ingredient_chunks,
@@ -2195,8 +1910,12 @@ const HealthIssuesPage = () => {
 
   return (
     <AdminShell
-      title="Health Issues"
-      description="Create and manage health issues before connecting symptoms and remedies."
+      title={isQuestionDesignerOpen ? "Health Issue Questions" : "Health Issues"}
+      description={
+        isQuestionDesignerOpen
+          ? "Build the question flow for this health issue in a full-page workspace."
+          : "Create and manage health issues before connecting symptoms and remedies."
+      }
       actions={
         <div className="flex items-center gap-2">
           <Button variant="outline" asChild>
@@ -2209,7 +1928,7 @@ const HealthIssuesPage = () => {
       }
     >
 
-      {!hasSymptoms && (
+      {!isQuestionDesignerOpen && !hasSymptoms && (
         <div className="card-premium p-6 flex flex-col gap-4">
           <div>
             <h3 className="text-[20px] font-semibold text-[hsl(var(--text-primary))]">Create Symptoms First</h3>
@@ -2223,6 +1942,7 @@ const HealthIssuesPage = () => {
         </div>
       )}
 
+      {!isQuestionDesignerOpen && (
       <div className="card-premium p-6 space-y-6">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-1 items-center gap-3">
@@ -2293,8 +2013,22 @@ const HealthIssuesPage = () => {
           </Table>
         </div>
       </div>
+      )}
 
-      {hasSymptoms && (
+      {hasSymptoms && isQuestionDesignerOpen && (
+        <HealthIssueQuestionsWorkspace
+          healthIssueName={formState.name || "this health issue"}
+          initialQuestions={formState.questions}
+          products={products}
+          onSave={(questions) => {
+            setFormState((prev) => ({ ...prev, questions }));
+            closeQuestionDesigner();
+          }}
+          onClose={closeQuestionDesigner}
+        />
+      )}
+
+      {hasSymptoms && !isQuestionDesignerOpen && (
       <div className="card-premium p-6 space-y-6">
         <div className="flex flex-col gap-1">
           <p className="text-sm text-[hsl(var(--text-secondary))]">
@@ -2471,12 +2205,27 @@ const HealthIssuesPage = () => {
                 Questions to ask users when they select this health issue. These help gather specific information about their condition.
               </p>
             </div>
-            <Button 
-              variant="outline" 
-              onClick={() => setHealthIssueQuestionsOpen(true)}
+            <Button
+              variant="outline"
+              onClick={openQuestionDesigner}
             >
-              Manage Questions ({formState.questions.length})
+              Open Question Designer ({formState.questions.length})
             </Button>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-[16px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-4">
+              <p className="text-2xl font-semibold text-[hsl(var(--text-primary))]">{questionStats.totalQuestions}</p>
+              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[hsl(var(--text-tertiary))]">Questions</p>
+            </div>
+            <div className="rounded-[16px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-4">
+              <p className="text-2xl font-semibold text-[hsl(var(--text-primary))]">{questionStats.branchingQuestions}</p>
+              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[hsl(var(--text-tertiary))]">Yes/No Logic</p>
+            </div>
+            <div className="rounded-[16px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-4">
+              <p className="text-2xl font-semibold text-[hsl(var(--text-primary))]">{questionStats.productActions}</p>
+              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[hsl(var(--text-tertiary))]">Product Actions</p>
+            </div>
           </div>
           
           {formState.questions.length > 0 && (
@@ -2724,12 +2473,6 @@ const HealthIssuesPage = () => {
                   <div className="flex items-end justify-end gap-2">
                     <Button
                       variant="outline"
-                      onClick={() => setQuestionDialogIndex(index)}
-                    >
-                      Questions ({(link.questions ?? []).length})
-                    </Button>
-                    <Button
-                      variant="outline"
                       onClick={() => setDocDialogIndex(index)}
                     >
                       {(link.doc_hi_sym_html
@@ -2923,25 +2666,6 @@ const HealthIssuesPage = () => {
         />
       )}
 
-      {questionDialogIndex !== null && formState.related_symptoms[questionDialogIndex] && (
-        <SymptomQuestionsDialog
-          open
-          symptomName={
-            symptoms.find((s) => s.id === formState.related_symptoms[questionDialogIndex].symptom_id)?.name
-            ?? formState.related_symptoms[questionDialogIndex].symptom_id
-            ?? "Symptom"
-          }
-          healthIssueName={formState.name || "this health issue"}
-          initialQuestions={formState.related_symptoms[questionDialogIndex].questions ?? []}
-          products={products}
-          onSave={(questions) => {
-            updateRelatedSymptom(questionDialogIndex, { questions });
-            setQuestionDialogIndex(null);
-          }}
-          onClose={() => setQuestionDialogIndex(null)}
-        />
-      )}
-
       {docDialogIndex !== null && formState.related_symptoms[docDialogIndex] && (
         <SymptomDocDialog
           open
@@ -2960,15 +2684,13 @@ const HealthIssuesPage = () => {
           linkedProductIds={
             new Set(
               (symptoms.find((s) => s.id === formState.related_symptoms[docDialogIndex].symptom_id)
-                ?.linked_products ?? [])
-                .map((link) => link.product_id),
+                ?.linked_product_ids ?? []),
             )
           }
           linkedRemedyIds={
             new Set(
               (symptoms.find((s) => s.id === formState.related_symptoms[docDialogIndex].symptom_id)
-                ?.linked_remedies ?? [])
-                .map((link) => link.remedy_id),
+                ?.linked_remedy_ids ?? []),
             )
           }
           onSave={(hiSymHtml, hiSymText, ingredientChunks, remedyChunks) => {

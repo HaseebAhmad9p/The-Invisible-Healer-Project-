@@ -20,6 +20,7 @@ import type {
   SymptomProductLinkInfo,
   SymptomRemedyLinkInfo,
   SymptomPayload,
+  SymptomSummary,
 } from "../types";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -72,6 +73,16 @@ const parseList = (value: string) =>
     .filter(Boolean);
 
 type FormErrors = Partial<Record<keyof SymptomPayload, string>>;
+
+const toSymptomSummary = (symptom: Symptom): SymptomSummary => ({
+  id: symptom.id,
+  name: symptom.name,
+  category_id: symptom.category_id,
+  baseline_priority: symptom.baseline_priority,
+  linked_product_ids: (symptom.linked_products ?? []).map((link) => link.product_id).filter(Boolean),
+  linked_remedy_ids: (symptom.linked_remedies ?? []).map((link) => link.remedy_id).filter(Boolean),
+  metadata: symptom.metadata,
+});
 
 type SymptomFormState = {
   id: string;
@@ -350,7 +361,7 @@ const FoodDocDialog = ({
 };
 
 const SymptomsPage = () => {
-  const [symptoms, setSymptoms] = useState<Symptom[]>([]);
+  const [symptoms, setSymptoms] = useState<SymptomSummary[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [remedies, setRemedies] = useState<Remedy[]>([]);
@@ -362,7 +373,8 @@ const SymptomsPage = () => {
   const [synonymsText, setSynonymsText] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Symptom | null>(null);
+  const [selectedSymptom, setSelectedSymptom] = useState<Symptom | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SymptomSummary | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [productDocIndex, setProductDocIndex] = useState<number | null>(null);
   const [remedyDocIndex, setRemedyDocIndex] = useState<number | null>(null);
@@ -371,10 +383,6 @@ const SymptomsPage = () => {
 
   const isEditing = Boolean(selectedId);
   const existingIds = useMemo(() => symptoms.map((symptom) => symptom.id), [symptoms]);
-  const selectedSymptom = useMemo(
-    () => symptoms.find((symptom) => symptom.id === selectedId) ?? null,
-    [symptoms, selectedId],
-  );
   const categoryMap = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
   const foodMap = useMemo(() => new Map(foods.map((f) => [f.id, f.name])), [foods]);
 
@@ -398,7 +406,7 @@ const SymptomsPage = () => {
     setIsLoading(true);
     try {
       const [symptomData, categoryData, productData, remedyData, foodData] = await Promise.all([
-        adminApi.listSymptoms(),
+        adminApi.listSymptomSummaries(),
         adminApi.listCategories(),
         adminApi.listProducts(),
         adminApi.listRemedies(),
@@ -427,29 +435,40 @@ const SymptomsPage = () => {
     setSynonymsText("");
     setErrors({});
     setSelectedId(null);
+    setSelectedSymptom(null);
     setProductDocIndex(null);
     setRemedyDocIndex(null);
     setFoodDocTarget(null);
   };
 
-  const handleEdit = (symptom: Symptom) => {
-    setSelectedId(symptom.id);
-    setFormState({
-      id: symptom.id,
-      name: symptom.name,
-      category_id: symptom.category_id,
-      overview: symptom.overview,
-      patient_phrases: symptom.patient_phrases,
-      synonyms: symptom.synonyms,
-      baseline_priority: symptom.baseline_priority,
-      linked_products: symptom.linked_products ?? [],
-      linked_remedies: symptom.linked_remedies ?? [],
-      foods_to_include: (symptom as any).foods_to_include ?? [],
-      foods_to_avoid: (symptom as any).foods_to_avoid ?? [],
-    });
-    setPhrasesText(symptom.patient_phrases.join("\n"));
-    setSynonymsText(symptom.synonyms.join("\n"));
-    setErrors({});
+  const handleEdit = async (symptom: SymptomSummary) => {
+    setIsLoading(true);
+    try {
+      const fullSymptom = await adminApi.getSymptom(symptom.id);
+      setSelectedSymptom(fullSymptom);
+      setSelectedId(fullSymptom.id);
+      setFormState({
+        id: fullSymptom.id,
+        name: fullSymptom.name,
+        category_id: fullSymptom.category_id,
+        overview: fullSymptom.overview,
+        patient_phrases: fullSymptom.patient_phrases,
+        synonyms: fullSymptom.synonyms,
+        baseline_priority: fullSymptom.baseline_priority,
+        linked_products: fullSymptom.linked_products ?? [],
+        linked_remedies: fullSymptom.linked_remedies ?? [],
+        foods_to_include: (fullSymptom as any).foods_to_include ?? [],
+        foods_to_avoid: (fullSymptom as any).foods_to_avoid ?? [],
+      });
+      setPhrasesText(fullSymptom.patient_phrases.join("\n"));
+      setSynonymsText(fullSymptom.synonyms.join("\n"));
+      setErrors({});
+    } catch (error) {
+      console.error(error);
+      toast(getErrorMessage(error, "Failed to load symptom details"));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const validateForm = (payload: SymptomPayload): FormErrors => {
@@ -589,10 +608,10 @@ const SymptomsPage = () => {
       let saved: Symptom;
       if (isEditing && selectedId) {
         saved = await adminApi.updateSymptom(selectedId, payload);
-        setSymptoms((prev) => prev.map((item) => (item.id === saved.id ? saved : item)));
+        setSymptoms((prev) => prev.map((item) => (item.id === saved.id ? toSymptomSummary(saved) : item)));
       } else {
         saved = await adminApi.createSymptom(payload);
-        setSymptoms((prev) => [...prev, saved]);
+        setSymptoms((prev) => [...prev, toSymptomSummary(saved)]);
         setSelectedId(saved.id);
         setFormState({
           id: saved.id,
@@ -610,6 +629,7 @@ const SymptomsPage = () => {
         setPhrasesText(saved.patient_phrases.join("\n"));
         setSynonymsText(saved.synonyms.join("\n"));
       }
+      setSelectedSymptom(saved);
       toast("Saved");
     } catch (error) {
       console.error(error);

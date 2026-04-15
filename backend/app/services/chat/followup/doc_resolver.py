@@ -144,39 +144,39 @@ def build_simple_entity_answer(entity_type: str, item: dict, user_message: str) 
         overview = item.get("overview") or ""
         severity = item.get("severity_class") or ""
         if overview:
-            parts.append(f"• Overview: {overview}")
+            parts.append(f"- Overview: {overview}")
         if severity:
-            parts.append(f"• Severity: {severity.replace('_', ' ')}")
+            parts.append(f"- Severity: {severity.replace('_', ' ')}")
     elif entity_type == "symptoms":
         overview = item.get("overview") or ""
         category = item.get("category_name") or item.get("category_id") or ""
         user_context = item.get("user_context") or ""
         if overview:
-            parts.append(f"• Overview: {overview}")
+            parts.append(f"- Overview: {overview}")
         if category:
-            parts.append(f"• Category: {category}")
+            parts.append(f"- Category: {category}")
         if user_context:
-            parts.append(f"• Your description: {user_context}")
+            parts.append(f"- Your description: {user_context}")
     elif entity_type == "foods":
         benefits = item.get("benefits") or []
         risks = item.get("risks") or []
         if benefits:
-            parts.append(f"• Benefits: {benefits[0]}")
+            parts.append(f"- Benefits: {benefits[0]}")
         if risks:
-            parts.append(f"• Risks: {risks[0]}")
+            parts.append(f"- Risks: {risks[0]}")
     elif entity_type == "red_flags":
         urgency = item.get("urgency") or ""
         message = item.get("message") or ""
         if urgency:
-            parts.append(f"• Urgency: {urgency}")
+            parts.append(f"- Urgency: {urgency}")
         if message:
-            parts.append(f"• Warning: {message}")
+            parts.append(f"- Warning: {message}")
 
     doc_snippet = get_doc_snippet(item, user_message)
     if doc_snippet:
-        parts.append(f"• From documentation: {doc_snippet}")
+        parts.append(f"- From documentation: {doc_snippet}")
 
     if link:
-        parts.append(f"• Open in Library: [View profile]({link})")
+        parts.append(f"- Open in Library: [View profile]({link})")
 
     return "\n".join(parts).strip()

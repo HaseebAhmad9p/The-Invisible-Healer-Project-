@@ -27,8 +27,10 @@ from typing import Any, Optional
 from dotenv import load_dotenv
 from openai import OpenAI
 
+from ....core.blocking_io import run_guarded_llm_call
 from ....core.config import get_settings
 from ....orchestrator import get_orchestrator
+from ..llm_router.routes import AVAILABLE_ROUTES, normalize_route_name
 
 load_dotenv(Path(__file__).resolve().parents[4] / ".env")
 logger = logging.getLogger(__name__)
@@ -42,6 +44,12 @@ client = OpenAI(api_key=OPENAI_API_KEY, timeout=15.0) if OPENAI_API_KEY else Non
 LLM_MODEL = os.getenv("LLM_MODEL", _settings.LLM_MODEL or "gpt-4o-mini")
 
 
+def _create_chat_completion(**kwargs: Any) -> Any:
+    if not client:
+        raise RuntimeError("OpenAI client is not configured")
+    return run_guarded_llm_call(client.chat.completions.create, **kwargs)
+
+
 # =============================================================================
 # ROUTE + BUDGET CONFIG
 # =============================================================================
@@ -51,47 +59,44 @@ _DETAIL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# NOTE: keep these aligned with llm_router/routes.py normalize aliases.
 ALLOWED_ROUTES = [
-    # New plan routes (supported by updated fetchers.py)
     "health_issue_overview",
     "health_issue_detailed_overview",
-    "health_issue_symptoms",
     "hi_symptoms_overview",
     "hi_symptom_relationship",
     "hi_symptom_product_relationship",
     "hi_symptom_product_ingredient_docs",
     "hi_product_relationship",
     "hi_product_ingredient_docs",
+    "product_details",
+    "product_ingredients_list",
     "hi_remedy_relationship",
     "hi_remedy_instructions",
-    # Foods (new plan)
+    "baseline_products",
+    "baseline_remedies",
     "hi_foods_overview",
     "hi_food_include_overview",
     "hi_food_avoid_overview",
     "hi_food_relationship",
-    # Legacy routes (still supported)
     "symptom_overview",
-    "symptom_disease_relationship",
-    "baseline_products",
-    "hi_product_formulation",
-    "product_disease_relationship",
-    "product_details",
-    "product_ingredients_list",
-    "specific_ingredient_benefit",
-    "symptom_product_direct",
-    "hi_symptom_rec_products",
-    "product_symptom_relationship",
-    "baseline_remedies",
-    "remedy_details",
-    "remedy_disease_relationship",
-    "remedy_symptom_relationship",
     "red_flags",
-    "food_recommendations",
     "confirmed_symptoms_list",
     "reset_session",
     "unknown",
 ]
+
+ENTITY_ARG_KEYS = {
+    "product_name",
+    "symptom_name",
+    "remedy_name",
+    "ingredient_name",
+    "food_name",
+}
+
+ROUTE_REQUIRED_ARGS: dict[str, tuple[str, ...]] = {
+    route_key: tuple(config.get("requires", []) or [])
+    for route_key, config in AVAILABLE_ROUTES.items()
+}
 
 
 def _budget_for_message(user_message: str) -> tuple[int, str]:
@@ -122,6 +127,319 @@ def _strip_json_fences(text: str) -> str:
             if t.lower().startswith("json"):
                 t = t[4:].strip()
     return t.strip()
+
+
+def _has_any(text: str, patterns: tuple[str, ...]) -> bool:
+    lowered = (text or "").lower()
+    return any(pattern in lowered for pattern in patterns)
+
+
+def _extract_product_detail_fields(user_message: str) -> list[str]:
+    fields: list[str] = []
+    if _has_any(user_message, ("dose", "dosage", "how much", "how many", "mg")):
+        fields.append("dosage")
+    if _has_any(user_message, ("warning", "warnings", "side effect", "side effects", "safe", "risk")):
+        fields.extend(["warnings", "side_effects"])
+    if _has_any(user_message, ("how to use", "how do i use", "directions", "when to take", "how to take")):
+        fields.append("directions")
+    if _has_any(user_message, ("how long", "duration", "days", "weeks")):
+        fields.append("duration")
+    deduped: list[str] = []
+    for field in fields:
+        if field not in deduped:
+            deduped.append(field)
+    return deduped
+
+
+def _normalize_entity_text(value: Any) -> str:
+    return re.sub(r"\s+", " ", str(value or "").strip().lower())
+
+
+def _dedupe_entity_values(values: list[Any]) -> list[str]:
+    seen: set[str] = set()
+    result: list[str] = []
+    for value in values:
+        text = str(value or "").strip()
+        key = _normalize_entity_text(text)
+        if not text or key in seen:
+            continue
+        seen.add(key)
+        result.append(text)
+    return result
+
+
+def _session_entity_catalog(session_state: dict) -> dict[str, list[str]]:
+    product_names: list[Any] = []
+    product_names.extend(session_state.get("recommended_products", {}).get("baseline", []) or [])
+    for targeted in session_state.get("recommended_products", {}).get("symptom_targeted", []) or []:
+        product_names.extend(targeted.get("product_names", []) or [])
+
+    return {
+        "product_name": _dedupe_entity_values(product_names),
+        "symptom_name": _dedupe_entity_values(
+            [symptom.get("name") for symptom in session_state.get("confirmed_symptoms", []) if symptom.get("name")]
+        ),
+        "remedy_name": _dedupe_entity_values(session_state.get("recommended_remedies", {}).get("baseline", []) or []),
+        "ingredient_name": _dedupe_entity_values(session_state.get("ingredient_names", []) or []),
+        "food_name": _dedupe_entity_values(session_state.get("food_names", []) or []),
+    }
+
+
+def _matches_known_entity(value: Any, known_values: list[str]) -> bool:
+    query = _normalize_entity_text(value)
+    if not query:
+        return False
+    for known in known_values:
+        candidate = _normalize_entity_text(known)
+        if not candidate:
+            continue
+        if query == candidate:
+            return True
+        if len(query) >= 4 and query in candidate:
+            return True
+        if len(candidate) >= 4 and candidate in query:
+            return True
+    return False
+
+
+def _route_call_with_backfilled_args(call: dict, resolved_entities: dict) -> tuple[str | None, dict]:
+    route_key = normalize_route_name(call.get("route_key") or "")
+    args = call.get("args") or {}
+    if not isinstance(args, dict):
+        args = {}
+    args = dict(args)
+
+    route_config = AVAILABLE_ROUTES.get(route_key, {})
+    route_entity_arg_keys = {
+        key
+        for key in (
+            tuple(route_config.get("requires", []) or ())
+            + tuple(route_config.get("optional", []) or ())
+        )
+        if key in ENTITY_ARG_KEYS
+    }
+
+    for key in tuple(args):
+        if key in ENTITY_ARG_KEYS and key not in route_entity_arg_keys:
+            args.pop(key, None)
+
+    for key in route_entity_arg_keys:
+        if not args.get(key) and resolved_entities.get(key):
+            args[key] = resolved_entities[key]
+
+    for relationship_key in ("relationship_type", "include_or_avoid"):
+        relationship_value = args.get(relationship_key)
+        if relationship_value and relationship_value not in {"include", "avoid"}:
+            args.pop(relationship_key, None)
+
+    return route_key, args
+
+
+def _validate_route_call(
+    call: dict,
+    resolved_entities: dict,
+    session_state: dict,
+) -> tuple[dict | None, str | None]:
+    route_key, args = _route_call_with_backfilled_args(call, resolved_entities)
+    if not route_key or route_key == "unknown":
+        return None, "unknown_route"
+    if route_key not in ALLOWED_ROUTES:
+        return None, f"route_not_allowed:{route_key}"
+
+    required_args = ROUTE_REQUIRED_ARGS.get(route_key, ())
+    missing_args = [key for key in required_args if not args.get(key)]
+    if missing_args:
+        return None, f"missing_args:{route_key}:{','.join(missing_args)}"
+
+    entity_catalog = _session_entity_catalog(session_state)
+    for arg_key in ENTITY_ARG_KEYS:
+        value = args.get(arg_key)
+        if not value:
+            continue
+        known_values = entity_catalog.get(arg_key) or []
+        if known_values and not _matches_known_entity(value, known_values):
+            return None, f"unknown_entity:{arg_key}:{value}"
+
+    return {"route_key": route_key, "args": args}, None
+
+
+def _clean_route_calls(
+    route_calls: list,
+    resolved_entities: dict,
+    session_state: dict,
+    max_routes: int,
+) -> tuple[list[dict], list[str]]:
+    cleaned_calls: list[dict] = []
+    rejected_reasons: list[str] = []
+    seen: set[tuple[str, str]] = set()
+
+    for call in route_calls[:max_routes]:
+        if not isinstance(call, dict):
+            rejected_reasons.append("invalid_call")
+            continue
+        cleaned, reason = _validate_route_call(call, resolved_entities, session_state)
+        if cleaned is None:
+            if reason:
+                rejected_reasons.append(reason)
+            continue
+        signature = (cleaned["route_key"], json.dumps(cleaned.get("args") or {}, sort_keys=True, default=str))
+        if signature in seen:
+            continue
+        seen.add(signature)
+        cleaned_calls.append(cleaned)
+
+    return cleaned_calls, rejected_reasons
+
+
+def _fallback_route_plan(user_message: str, session_state: dict, resolved_entities: dict) -> dict:
+    """
+    Deterministic planner used when the LLM is unavailable or returns invalid output.
+    """
+    lowered = (user_message or "").lower()
+    _, response_depth = _budget_for_message(user_message)
+    route_calls: list[dict[str, Any]] = []
+    intent = "unknown"
+    needs_clarification = False
+    clarifying_question = None
+
+    def add(route_key: str, **args: Any) -> None:
+        if len(route_calls) >= (4 if response_depth == "deep" else 2):
+            return
+        route_calls.append({"route_key": route_key, "args": {k: v for k, v in args.items() if v}})
+
+    product_name = resolved_entities.get("product_name")
+    symptom_name = resolved_entities.get("symptom_name")
+    remedy_name = resolved_entities.get("remedy_name")
+    ingredient_name = resolved_entities.get("ingredient_name")
+    food_name = resolved_entities.get("food_name")
+
+    if _has_any(lowered, ("reset", "start over", "restart", "new consultation", "clear session")):
+        intent = "reset"
+        add("reset_session")
+    elif _has_any(lowered, ("what symptoms", "which symptoms", "my symptoms", "confirmed symptoms")):
+        intent = "show_confirmed_symptoms"
+        add("confirmed_symptoms_list")
+    elif _has_any(lowered, ("danger", "emergency", "red flag", "doctor", "urgent", "hospital")):
+        intent = "safety_red_flags"
+        add("red_flags")
+    elif food_name:
+        intent = "food_detail"
+        include_or_avoid = "avoid" if _has_any(lowered, ("avoid", "bad", "harmful", "not eat")) else None
+        add("hi_food_relationship", food_name=food_name, include_or_avoid=include_or_avoid)
+    elif _has_any(lowered, ("food", "foods", "diet", "eat", "nutrition")):
+        intent = "diet_foods"
+        if _has_any(lowered, ("avoid", "not eat", "limit")):
+            add("hi_food_avoid_overview")
+        elif _has_any(lowered, ("eat", "include", "add", "good food", "recommended food")):
+            add("hi_food_include_overview")
+        else:
+            add("hi_foods_overview")
+    elif remedy_name:
+        if _has_any(lowered, ("instruction", "instructions", "how to", "steps", "duration", "how long", "warning")):
+            intent = "remedy_info"
+            add("hi_remedy_instructions", remedy_name=remedy_name)
+        else:
+            intent = "remedy_condition_link"
+            add("hi_remedy_relationship", remedy_name=remedy_name)
+    elif product_name and ingredient_name and symptom_name:
+        intent = "ingredient_detail"
+        add(
+            "hi_symptom_product_ingredient_docs",
+            symptom_name=symptom_name,
+            product_name=product_name,
+            ingredient_name=ingredient_name,
+        )
+    elif product_name and ingredient_name:
+        intent = "ingredient_detail"
+        add("hi_product_ingredient_docs", product_name=product_name, ingredient_name=ingredient_name)
+    elif product_name and _has_any(lowered, ("ingredient", "ingredients", "composition", "what's in", "what is in")):
+        intent = "product_ingredients"
+        add("product_ingredients_list", product_name=product_name)
+    elif product_name:
+        detail_fields = _extract_product_detail_fields(lowered)
+        if detail_fields:
+            intent = "product_info"
+            add("product_details", product_name=product_name, fields=detail_fields)
+        elif symptom_name:
+            intent = "product_symptom_link"
+            add("hi_symptom_product_relationship", symptom_name=symptom_name, product_name=product_name)
+        else:
+            intent = "product_condition_link"
+            add("hi_product_relationship", product_name=product_name)
+    elif symptom_name and _has_any(lowered, ("why", "how", "related", "link", "connection")):
+        intent = "symptom_condition_link"
+        add("hi_symptom_relationship", symptom_name=symptom_name)
+    elif symptom_name:
+        intent = "symptom_info"
+        add("symptom_overview", symptom_name=symptom_name)
+    elif _has_any(lowered, ("what product", "which product", "recommended product", "what did you recommend")):
+        intent = "product_info"
+        add("baseline_products")
+    elif _has_any(lowered, ("what remedy", "which remedy", "recommended remedy")):
+        intent = "remedy_info"
+        add("baseline_remedies")
+    elif _has_any(lowered, ("detail", "detailed", "deep dive", "mechanism", "in depth")):
+        intent = "condition_details"
+        add("health_issue_detailed_overview")
+    elif _has_any(lowered, ("condition", "disease", "health issue", "tell me about", "what is this")):
+        intent = "condition_info"
+        add("health_issue_overview")
+    else:
+        needs_clarification = True
+        clarifying_question = "Please ask using the item name and what you want to know about it."
+
+    return {
+        "intent": intent,
+        "targets": {
+            "condition_name": session_state.get("condition_name"),
+            "symptom_name": symptom_name,
+            "product_name": product_name,
+            "remedy_name": remedy_name,
+            "ingredient_name": ingredient_name,
+            "food_name": food_name,
+        },
+        "route_calls": route_calls if not needs_clarification else [],
+        "response_depth": response_depth,
+        "needs_clarification": needs_clarification,
+        "clarifying_question": clarifying_question,
+    }
+
+
+def _validated_fallback_route_plan(
+    user_message: str,
+    session_state: dict,
+    resolved_entities: dict,
+    max_routes: int | None = None,
+    response_depth: str | None = None,
+) -> dict:
+    fallback = _fallback_route_plan(user_message, session_state, resolved_entities)
+    if response_depth in {"normal", "deep"}:
+        fallback["response_depth"] = response_depth
+
+    if fallback.get("needs_clarification"):
+        fallback["route_calls"] = []
+        return fallback
+
+    fallback_depth = fallback.get("response_depth") if fallback.get("response_depth") in {"normal", "deep"} else "normal"
+    max_routes_enforced = max_routes or (4 if fallback_depth == "deep" else 2)
+    fallback_calls, rejected_reasons = _clean_route_calls(
+        fallback.get("route_calls") or [],
+        resolved_entities,
+        session_state,
+        max_routes_enforced,
+    )
+    if fallback_calls:
+        fallback["route_calls"] = fallback_calls
+        return fallback
+
+    fallback["needs_clarification"] = True
+    fallback["clarifying_question"] = (
+        fallback.get("clarifying_question")
+        or "Could you mention the specific product, symptom, remedy, food, or ingredient you mean?"
+    )
+    fallback["route_calls"] = []
+    logger.info("Deterministic fallback requires clarification after validation rejected=%s", rejected_reasons)
+    return fallback
 
 
 # =============================================================================
@@ -374,38 +692,29 @@ You do NOT answer the user directly.
 You ONLY return a JSON plan that selects from the allowed logical routes.
 These routes are internal logical data retrieval routes (not HTTP endpoints).
 
-ALLOWED_ROUTES (route_key):
+CANONICAL ROUTES (route_key):
 - health_issue_overview
 - health_issue_detailed_overview
-- health_issue_symptoms (or hi_symptoms_overview)
+- hi_symptoms_overview
 - hi_symptom_relationship (requires symptom_name)
-- hi_symptom_product_relationship (requires symptom_name; product optional, can be "baseline product")
-- hi_symptom_product_ingredient_docs (requires symptom_name + ingredient_name; product optional)
+- hi_symptom_product_relationship (requires symptom_name; product optional)
+- hi_symptom_product_ingredient_docs (requires symptom_name + product_name + ingredient_name)
 - hi_product_relationship (requires product_name)
 - hi_product_ingredient_docs (requires product_name + ingredient_name)
+- product_details (requires product_name)
+- product_ingredients_list (requires product_name)
 - hi_remedy_relationship (requires remedy_name)
 - hi_remedy_instructions (requires remedy_name)
+- baseline_products
+- baseline_remedies
 
 FOODS (NEW plan, allowed):
-- hi_foods_overview                  (no args required; may pass include_or_avoid="include|avoid")
-- hi_food_include_overview           (include-only list)
-- hi_food_avoid_overview             (avoid-only list)
-- hi_food_relationship               (requires food_name; optional relationship_type="include|avoid")
-
-LEGACY ROUTES (still ok):
-- symptom_overview (requires symptom_name)
-- baseline_products
-- hi_product_formulation (requires product_name)
-- product_details (requires product_name; use mode="no_dosage" unless user explicitly asks dosage)
-- product_ingredients_list (requires product_name)
-- specific_ingredient_benefit (requires product_name + ingredient_name; symptom optional)
-- symptom_product_direct (requires product_name + symptom_name)
-- hi_symptom_rec_products (requires product_name + symptom_name)
-- baseline_remedies
-- remedy_details (requires remedy_name)
-- remedy_disease_relationship (requires remedy_name)
+- hi_foods_overview
+- hi_food_include_overview
+- hi_food_avoid_overview
+- hi_food_relationship (requires food_name)
+- symptom_overview
 - red_flags
-- food_recommendations (legacy)
 - confirmed_symptoms_list
 - reset_session
 - unknown
@@ -437,16 +746,17 @@ OUTPUT JSON:
 
 RULES:
 - If needs_clarification is true => route_calls MUST be [].
-- Prefer new plan routes when they match exactly:
+- Emit canonical route keys only. Compatibility aliases are normalized internally.
+- Prefer the most specific canonical route:
   - Condition details => health_issue_detailed_overview
-  - Condition symptoms list => health_issue_symptoms
+  - Condition symptoms list => hi_symptoms_overview
   - Product/condition relationship => hi_product_relationship
   - Remedy/condition relationship => hi_remedy_relationship
   - Foods list => hi_foods_overview (or include/avoid subroutes)
   - Single food "why include/avoid" => hi_food_relationship
-- Ingredient list => product_ingredients_list (legacy, already supported)
-- Single ingredient deep dive => hi_product_ingredient_docs or specific_ingredient_benefit (either ok)
-- Symptom+product link => hi_symptom_product_relationship or symptom_product_direct
+- Ingredient list => product_ingredients_list
+- Single ingredient deep dive => hi_product_ingredient_docs or hi_symptom_product_ingredient_docs
+- Symptom+product link => hi_symptom_product_relationship
 - Always keep within budget.
 Return JSON only.
 """
@@ -486,8 +796,11 @@ Resolved entities:
 
 Plan the route calls (JSON only)."""
 
+    if not client:
+        return _validated_fallback_route_plan(user_message, session_state, resolved_entities, max_routes, inferred_depth)
+
     try:
-        resp = client.chat.completions.create(
+        resp = _create_chat_completion(
             model=LLM_MODEL,
             temperature=0,
             max_tokens=650,
@@ -513,31 +826,12 @@ Plan the route calls (JSON only)."""
             route_calls = []
         route_calls = route_calls[:max_routes_enforced]
 
-        # Validate allowed routes + lightly backfill args from resolved_entities
-        cleaned_calls: list[dict] = []
-        for call in route_calls:
-            if not isinstance(call, dict):
-                continue
-            rk = (call.get("route_key") or "").strip()
-            if rk not in ALLOWED_ROUTES:
-                continue
-            args = call.get("args") or {}
-            if not isinstance(args, dict):
-                args = {}
-
-            # Backfill required-ish args from resolver if missing
-            if not args.get("product_name") and resolved_entities.get("product_name"):
-                args["product_name"] = resolved_entities["product_name"]
-            if not args.get("symptom_name") and resolved_entities.get("symptom_name"):
-                args["symptom_name"] = resolved_entities["symptom_name"]
-            if not args.get("remedy_name") and resolved_entities.get("remedy_name"):
-                args["remedy_name"] = resolved_entities["remedy_name"]
-            if not args.get("ingredient_name") and resolved_entities.get("ingredient_name"):
-                args["ingredient_name"] = resolved_entities["ingredient_name"]
-            if not args.get("food_name") and resolved_entities.get("food_name"):
-                args["food_name"] = resolved_entities["food_name"]
-
-            cleaned_calls.append({"route_key": rk, "args": args})
+        cleaned_calls, rejected_reasons = _clean_route_calls(
+            route_calls,
+            resolved_entities,
+            session_state,
+            max_routes_enforced,
+        )
 
         result["route_calls"] = cleaned_calls
         result["response_depth"] = result_depth
@@ -545,6 +839,28 @@ Plan the route calls (JSON only)."""
         # Guard: if planner says clarify, wipe route_calls
         if result.get("needs_clarification"):
             result["route_calls"] = []
+        elif not cleaned_calls:
+            fallback = _validated_fallback_route_plan(
+                user_message,
+                session_state,
+                resolved_entities,
+                max_routes_enforced,
+                result_depth,
+            )
+            if fallback.get("route_calls"):
+                logger.info(
+                    "Route plan replaced by deterministic fallback after validation rejected: %s",
+                    rejected_reasons,
+                )
+                return fallback
+
+            fallback_rejected = not bool(fallback.get("route_calls"))
+            logger.info(
+                "Route plan requires clarification after validation rejected=%s fallback_rejected=%s",
+                rejected_reasons,
+                fallback_rejected,
+            )
+            return fallback
 
         logger.info(
             "Route plan: %s -> intent=%s routes=%s depth=%s",
@@ -557,14 +873,7 @@ Plan the route calls (JSON only)."""
 
     except Exception as e:
         logger.error(f"Route planning failed: {e}")
-        return {
-            "intent": "unknown",
-            "targets": {},
-            "route_calls": [],
-            "response_depth": "normal",
-            "needs_clarification": True,
-            "clarifying_question": "I'm not sure I understood that. Could you rephrase your question?",
-        }
+        return _validated_fallback_route_plan(user_message, session_state, resolved_entities, max_routes, inferred_depth)
 
 
 # =============================================================================
@@ -627,6 +936,25 @@ def execute_route(route_key: str, args: dict, session: dict, session_state: dict
     # Simple routes => direct formatting
     if route_key in {"baseline_products", "baseline_remedies", "confirmed_symptoms_list", "red_flags"}:
         return _direct_format_route(route_key, data, citations, session_state)
+
+    if not client:
+        from ..llm_router.formatters import format_response as deterministic_format_response  # noqa: WPS433
+
+        session_context = {
+            "health_issue_name": session_state.get("condition_name"),
+            "current_route_params": args,
+        }
+        formatted = deterministic_format_response(route_key, raw_result, "", session_context)
+        return {
+            "blocks": [
+                {
+                    "title": route_key.replace("_", " ").title(),
+                    "content": formatted or json.dumps(data, indent=2)[:700],
+                    "citations": citations,
+                }
+            ],
+            "entities_used": {key: value for key, value in (args or {}).items() if isinstance(value, str) and value},
+        }
 
     # Otherwise use LLM executor
     return _llm_format_route(route_key, args, data, citations, session_state, mode)
@@ -855,7 +1183,7 @@ Citation sources:
 Format this into blocks with citations (JSON only)."""
 
     try:
-        resp = client.chat.completions.create(
+        resp = _create_chat_completion(
             model=LLM_MODEL,
             temperature=0.2,
             max_tokens=900,
@@ -914,10 +1242,54 @@ FORMAT:
 """
 
 
+def _format_citation_line(citations: list) -> str:
+    valid_sources = [
+        f"[{citation.get('label')}]({citation.get('url')})"
+        for citation in citations
+        if isinstance(citation, dict) and citation.get("label") and citation.get("url")
+    ]
+    return f"Source: {', '.join(valid_sources)}" if valid_sources else ""
+
+
+def _compose_blocks_directly(route_outputs: list) -> str:
+    parts: list[str] = []
+    for output in route_outputs:
+        for block in (output.get("blocks") or []):
+            if not isinstance(block, dict):
+                continue
+            title = block.get("title") or "Information"
+            content = block.get("content") or ""
+            if title:
+                parts.append(f"**{title}**")
+            if content:
+                parts.append(content)
+            citation_line = _format_citation_line(block.get("citations") or [])
+            if citation_line:
+                parts.append(citation_line)
+            parts.append("")
+    return "\n".join(parts).strip()
+
+
+def _should_skip_llm_composer(route_outputs: list, response_depth: str) -> bool:
+    if response_depth == "deep":
+        return False
+    outputs_with_blocks = [
+        output
+        for output in route_outputs
+        if isinstance(output, dict) and output.get("blocks")
+    ]
+    return len(outputs_with_blocks) == 1
+
+
 def compose_response(user_message: str, session_state: dict, route_outputs: list, response_depth: str) -> str:
     """Stage 4: Compose the final response from route outputs."""
     if not route_outputs:
         return "I couldn't find relevant information for your question. Could you try rephrasing?"
+
+    if not client or _should_skip_llm_composer(route_outputs, response_depth):
+        direct_response = _compose_blocks_directly(route_outputs)
+        if direct_response:
+            return direct_response
 
     context_summary = f"""Condition: {session_state.get('condition_name')}
 Confirmed symptoms: {[s.get('name') for s in session_state.get('confirmed_symptoms', [])]}
@@ -936,7 +1308,7 @@ Route outputs:
 Compose a helpful response."""
 
     try:
-        resp = client.chat.completions.create(
+        resp = _create_chat_completion(
             model=LLM_MODEL,
             temperature=0.4,
             max_tokens=1100,
@@ -948,27 +1320,7 @@ Compose a helpful response."""
         return (resp.choices[0].message.content or "").strip()
     except Exception as e:
         logger.error(f"Composer failed: {e}")
-        # Fallback: concatenate blocks (still keep Source lines)
-        parts: list[str] = []
-        for output in route_outputs:
-            for block in (output.get("blocks") or []):
-                title = block.get("title") or "Information"
-                parts.append(f"**{title}**")
-                parts.append(block.get("content") or "")
-                cites = block.get("citations") or []
-                if cites:
-                    parts.append(
-                        "Source: "
-                        + ", ".join(
-                            [
-                                f"[{c.get('label')}]({c.get('url')})"
-                                for c in cites
-                                if c.get("label") and c.get("url")
-                            ]
-                        )
-                    )
-                parts.append("")
-        return "\n".join(parts).strip()
+        return _compose_blocks_directly(route_outputs)
 
 
 # =============================================================================
@@ -983,6 +1335,8 @@ def process_followup(user_message: str, session: dict) -> dict:
         {
             "response": str,
             "entities_mentioned": dict,
+            "intent": str,
+            "route_keys": list[str],
             "needs_clarification": bool,
             "clarifying_question": str|None,
             "action": str|None
@@ -1007,6 +1361,8 @@ def process_followup(user_message: str, session: dict) -> dict:
         return {
             "response": plan.get("clarifying_question", "Could you please clarify your question?"),
             "entities_mentioned": {},
+            "intent": plan.get("intent", "unknown"),
+            "route_keys": [],
             "needs_clarification": True,
             "clarifying_question": plan.get("clarifying_question"),
             "action": None,
@@ -1016,6 +1372,8 @@ def process_followup(user_message: str, session: dict) -> dict:
         return {
             "response": "I'll reset our conversation. Let's start fresh!",
             "entities_mentioned": {},
+            "intent": "reset",
+            "route_keys": ["reset_session"],
             "needs_clarification": False,
             "clarifying_question": None,
             "action": "reset",
@@ -1049,10 +1407,13 @@ def process_followup(user_message: str, session: dict) -> dict:
     # Stage 4
     response_depth = plan.get("response_depth", "normal")
     final_response = compose_response(user_message, session_state, route_outputs, response_depth)
+    route_keys = [call.get("route_key") for call in (plan.get("route_calls") or []) if call.get("route_key")]
 
     return {
         "response": final_response,
         "entities_mentioned": all_entities_used,
+        "intent": plan.get("intent", "unknown"),
+        "route_keys": route_keys,
         "needs_clarification": False,
         "clarifying_question": None,
         "action": None,

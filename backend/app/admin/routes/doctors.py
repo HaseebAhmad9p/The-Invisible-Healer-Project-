@@ -14,11 +14,8 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_doctor_id
-from ...schemas.admin import (
-    DeleteResult,
-    Doctor,
-    DoctorPayload,
-)
+from ...schemas.admin.care import Doctor, DoctorPayload
+from ...schemas.admin.common import DeleteResult
 from ...services.storage.supabase_store import get_supabase_store
 
 router = APIRouter(prefix="/doctors", tags=["admin-doctors"])

@@ -19,7 +19,7 @@ from ...schemas.category import (
     CategoryMetadata,
     CategoryPayload,
 )
-from ...schemas.admin import DeleteResult
+from ...schemas.admin.common import DeleteResult
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import cleanup_category_references
 

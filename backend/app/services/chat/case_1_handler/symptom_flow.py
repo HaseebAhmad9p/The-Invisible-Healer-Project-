@@ -34,6 +34,7 @@ import re
 from datetime import datetime, timezone
 from typing import Literal
 
+from ....core.blocking_io import run_blocking_io
 from ....orchestrator import get_orchestrator
 from ....schemas.chat import ChatApiResponse, ChatNormalResponse, ChatTurn
 from ....services.llm_service import llm_service
@@ -41,7 +42,7 @@ from ..followup import find_entity_mentions
 from ..session_manager import get_session_manager
 from ..recommendation import get_recommendation_service
 from ..recommendation.data_fetchers import get_symptom_foods  # <-- ADDED
-from ..post_recomendation_service import handle_follow_up_question
+from ..post_recomendation_service import handle_follow_up_question_async
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,20 @@ def _is_yes(value: object) -> bool:
 def _is_no(value: object) -> bool:
     s = _clean_text(value).lower()
     return s in {"no", "false", "0"}
+
+
+def _normalize_logic_text(value: object) -> str:
+    return _clean_text(value).lower()
+
+
+def _to_float(value: object) -> float | None:
+    try:
+        cleaned = _clean_text(value)
+        if cleaned == "":
+            return None
+        return float(cleaned)
+    except (TypeError, ValueError):
+        return None
 
 
 # -----------------------------------------------------------------------------
@@ -146,7 +161,119 @@ def _detect_red_flag_message(user_message: str, session: dict) -> str | None:
 # -----------------------------------------------------------------------------
 # QUESTION BRANCHING (same as health_issue_flow)
 # -----------------------------------------------------------------------------
+def _question_rule_matches(question_type: str, parsed_answer: dict, rule: dict) -> bool:
+    operator = _clean_text(rule.get("operator"))
+    rule_value = _clean_text(rule.get("value"))
+    rule_value_to = _clean_text(rule.get("value_to"))
+
+    if not operator:
+        return False
+
+    if question_type in {"scale_1_5", "scale_1_10", "numeric", "duration"}:
+        answer_number = _to_float(parsed_answer.get("value"))
+        comparison_number = _to_float(rule_value)
+        comparison_number_to = _to_float(rule_value_to)
+        if answer_number is None or comparison_number is None:
+            return False
+
+        if operator == "equals":
+            return answer_number == comparison_number
+        if operator == "greater_than":
+            return answer_number > comparison_number
+        if operator == "greater_than_or_equal":
+            return answer_number >= comparison_number
+        if operator == "less_than":
+            return answer_number < comparison_number
+        if operator == "less_than_or_equal":
+            return answer_number <= comparison_number
+        if operator == "between" and comparison_number_to is not None:
+            lower_bound = min(comparison_number, comparison_number_to)
+            upper_bound = max(comparison_number, comparison_number_to)
+            return lower_bound <= answer_number <= upper_bound
+        return False
+
+    if question_type == "multi_choice":
+        raw_choices = parsed_answer.get("choices")
+        if not isinstance(raw_choices, list):
+            raw_value = parsed_answer.get("value")
+            raw_choices = raw_value if isinstance(raw_value, list) else []
+        normalized_choices = {_normalize_logic_text(item) for item in raw_choices if _clean_text(item)}
+        if operator == "contains":
+            return bool(rule_value) and _normalize_logic_text(rule_value) in normalized_choices
+        if operator == "equals":
+            return len(normalized_choices) == 1 and _normalize_logic_text(rule_value) in normalized_choices
+        return False
+
+    if question_type == "single_choice":
+        answer_text = _normalize_logic_text(parsed_answer.get("choice") or parsed_answer.get("value"))
+        if operator == "equals":
+            return bool(rule_value) and answer_text == _normalize_logic_text(rule_value)
+        if operator == "contains":
+            return bool(rule_value) and _normalize_logic_text(rule_value) in answer_text
+        return False
+
+    answer_text = _normalize_logic_text(parsed_answer.get("value") or parsed_answer.get("raw"))
+    if operator == "equals":
+        return bool(rule_value) and answer_text == _normalize_logic_text(rule_value)
+    if operator == "contains":
+        return bool(rule_value) and _normalize_logic_text(rule_value) in answer_text
+    return False
+
+
 def _resolve_question_branch(question: dict, parsed_answer: dict) -> dict:
+    question_type = _clean_text(question.get("type")) or "free_text"
+    logic_rules = question.get("answer_logic") or []
+    matched_rules: list[dict] = []
+
+    if isinstance(logic_rules, list):
+        for rule in logic_rules:
+            if not isinstance(rule, dict):
+                continue
+            if _question_rule_matches(question_type, parsed_answer, rule):
+                matched_rules.append(rule)
+
+    if matched_rules:
+        merged_decision: dict = {
+            "products": [],
+            "matched_rules": [
+                {
+                    "id": _clean_text(rule.get("id")) or None,
+                    "operator": _clean_text(rule.get("operator")) or None,
+                    "value": _clean_text(rule.get("value")) or None,
+                    "value_to": _clean_text(rule.get("value_to")) or None,
+                }
+                for rule in matched_rules
+            ],
+        }
+
+        for rule in matched_rules:
+            decision = rule.get("decision")
+            if not isinstance(decision, dict):
+                continue
+            raw_products = decision.get("products") or []
+            if isinstance(raw_products, list):
+                merged_decision["products"].extend(raw_products)
+
+        for rule in matched_rules:
+            decision = rule.get("decision")
+            if not isinstance(decision, dict):
+                continue
+
+            next_question_id = _clean_text(decision.get("next_question_id")) or None
+            if "next_question_id" not in merged_decision and next_question_id:
+                merged_decision["next_question_id"] = next_question_id
+
+            if "stop_questions" not in merged_decision and decision.get("stop_questions") is not None:
+                merged_decision["stop_questions"] = bool(decision.get("stop_questions"))
+                if merged_decision["stop_questions"]:
+                    merged_decision["ask_next"] = False
+                    continue
+
+            if "ask_next" not in merged_decision and decision.get("ask_next") is not None:
+                merged_decision["ask_next"] = decision.get("ask_next") is not False
+
+        return merged_decision
+
     value = parsed_answer.get("value")
     if value is True:
         branch = question.get("on_yes")
@@ -169,20 +296,19 @@ def _resolve_next_question_position(question_idx: int, questions: list[dict], br
     Return (advance_to_next_section, next_question_index).
 
     Decision rules:
-    - stop_questions=true OR ask_next=false => stop current question section.
-    - next_question_id (if valid and forward) => jump there.
+    - next_question_id (if valid and not self-reference) => jump there.
+    - stop_questions=true => stop current question section.
     - otherwise continue sequentially.
     """
-    ask_next = branch.get("ask_next")
-    stop_questions = bool(branch.get("stop_questions"))
-    if stop_questions or ask_next is False:
-        return True, 0
-
     next_question_id = _clean_text(branch.get("next_question_id"))
     if next_question_id:
         target_idx = _find_question_index_by_id(questions, next_question_id)
-        if target_idx is not None and target_idx > question_idx:
+        if target_idx is not None and target_idx != question_idx:
             return False, target_idx
+
+    stop_questions = branch.get("stop_questions") is True
+    if stop_questions:
+        return True, 0
 
     next_idx = question_idx + 1
     if next_idx < len(questions):
@@ -206,6 +332,8 @@ def format_question_llm(entity: dict, question: dict) -> str:
         if question_type in {"single_choice", "multi_choice"} and options:
             lines.append("Options:")
             lines.extend([f"- {opt}" for opt in options if _clean_text(opt)])
+            if question_type == "multi_choice":
+                lines.append("You can choose more than one option if needed.")
         elif question_type == "scale_1_10":
             lines.append("Please rate from 1 (lowest) to 10 (highest).")
         elif question_type == "scale_1_5":
@@ -307,6 +435,23 @@ def _resolve_remedy_name(remedy_id: str) -> str:
     return remedy_id
 
 
+def _build_option_prompt(option_type: str, name: str, reason: str, symptom_name: str) -> str:
+    if option_type == "product":
+        intro = f"Based on your symptom, **{name}** is one option that may be worth considering."
+    else:
+        intro = f"Another option for **{symptom_name}** is the remedy **{name}**."
+
+    if reason:
+        intro += f" {reason}"
+
+    if option_type == "product":
+        question = "Would you like me to include it in your plan?"
+    else:
+        question = "Would you like me to include this remedy in your plan as well?"
+
+    return f"{intro}\n\n{question}"
+
+
 def _build_option_queue_from_symptom(symptom: dict) -> list[dict]:
     """
     Build a unified queue of options from symptom-linked products and remedies.
@@ -341,10 +486,7 @@ def _build_option_queue_from_symptom(symptom: dict) -> list[dict]:
             prompt = _clean_text(row.get("prompt"))
 
             if not prompt:
-                base = f"Based on your symptom, one option is **{name}**."
-                if reason:
-                    base += f" ({reason})"
-                prompt = base + "\n\nWould you like to include it in your plan? (yes/no)"
+                prompt = _build_option_prompt("product", name, reason, _clean_text(symptom.get("name")) or "your symptom")
 
             followups = row.get("followup_questions") or []
             qualifiers = row.get("qualifier_questions") or []  # optional admin-configured qualifiers
@@ -375,10 +517,7 @@ def _build_option_queue_from_symptom(symptom: dict) -> list[dict]:
             prompt = _clean_text(row.get("prompt"))
 
             if not prompt:
-                base = f"Another option is the remedy **{name}**."
-                if reason:
-                    base += f" ({reason})"
-                prompt = base + "\n\nWould you like to include it in your plan? (yes/no)"
+                prompt = _build_option_prompt("remedy", name, reason, _clean_text(symptom.get("name")) or "your symptom")
 
             followups = row.get("followup_questions") or []
             qualifiers = row.get("qualifier_questions") or []  # optional admin-configured qualifiers
@@ -526,8 +665,8 @@ def _llm_generate_single_qualifier_question(symptom: dict, option: dict) -> dict
     text = llm_service.rephrase_followup_question(
         symptom_name=symptom_name,
         question_text=(
-            f"Before I suggest {option_name}, I need to confirm it matches your situation. "
-            f"Ask one short yes/no question to check if {option_type} '{option_name}' is relevant."
+            f"Before I suggest {option_name}, I want to make sure it fits what the user is dealing with. "
+            f"Write one warm yes/no question that checks whether this {option_type} seems relevant to {symptom_name}."
         ),
         question_type="yes_no",
         options=[],
@@ -536,7 +675,9 @@ def _llm_generate_single_qualifier_question(symptom: dict, option: dict) -> dict
     # Normalize into your question schema
     return {
         "id": "auto_qualifier",
-        "text": _clean_text(text) or f"Is {option_name} relevant to your current symptoms? (yes/no)",
+        "text": _clean_text(text) or (
+            f"Before I suggest **{option_name}**, can I check whether it sounds relevant to what you're experiencing with **{symptom_name}**?"
+        ),
         "type": "yes_no",
         "on_no": {"stop_questions": True, "exclude_option": True},
     }
@@ -637,7 +778,23 @@ def get_next_step_prompt(session: dict) -> str:
         queue = session.get("option_queue", []) or []
         oidx = session.get("current_option_index", 0)
         if isinstance(queue, list) and oidx < len(queue):
-            return _clean_text(queue[oidx].get("prompt"))
+            prompt = _clean_text(queue[oidx].get("prompt"))
+            if prompt:
+                return prompt
+            option = queue[oidx]
+            option_name = _clean_text(option.get("name")) or "this option"
+            option_type = _clean_text(option.get("type")) or "option"
+            symptom = session.get("symptom", {}) or {}
+            symptom_name = _clean_text(symptom.get("name")) or "your symptom"
+            if option_type == "remedy":
+                return (
+                    f"Another option for **{symptom_name}** is the remedy **{option_name}**.\n\n"
+                    "Would you like me to include this remedy in your plan as well?"
+                )
+            return (
+                f"Based on your symptom, **{option_name}** is one option that may be worth considering.\n\n"
+                "Would you like me to include it in your plan?"
+            )
 
     if state == "asking_option_followups":
         queue = session.get("option_queue", []) or []
@@ -680,6 +837,7 @@ async def handle_symptom_case1(
 
     state = session.get("state", "initial")
     bot_response = ""
+    followup_suggestions: list[str] | None = None
 
     logger.info(f"Symptom Case1 state: {state}")
 
@@ -792,7 +950,7 @@ async def handle_symptom_case1(
             question_type = question.get("type", "free_text")
             options = question.get("options", [])
 
-            parsed_answer = llm_service.parse_answer(user_message, question_type, options)
+            parsed_answer = await run_blocking_io(llm_service.parse_answer, user_message, question_type, options)
 
             if parsed_answer.get("needs_clarification"):
                 bot_response = format_question_llm(symptom, question)
@@ -861,7 +1019,7 @@ async def handle_symptom_case1(
                     qtype = question.get("type", "yes_no")
                     qopts = question.get("options", [])
 
-                    parsed_answer = llm_service.parse_answer(user_message, qtype, qopts)
+                    parsed_answer = await run_blocking_io(llm_service.parse_answer, user_message, qtype, qopts)
 
                     if parsed_answer.get("needs_clarification"):
                         bot_response = format_question_llm({"name": option.get("name")}, question)
@@ -956,7 +1114,7 @@ async def handle_symptom_case1(
                 qtype = question.get("type", "free_text")
                 qopts = question.get("options", [])
 
-                parsed_answer = llm_service.parse_answer(user_message, qtype, qopts)
+                parsed_answer = await run_blocking_io(llm_service.parse_answer, user_message, qtype, qopts)
 
                 if parsed_answer.get("needs_clarification"):
                     bot_response = format_question_llm({"name": option.get("name")}, question)
@@ -983,8 +1141,9 @@ async def handle_symptom_case1(
                         bot_response = get_next_step_prompt(session)
 
     # 7) RECOMMENDATIONS (post recommendation followups)
-    elif not bot_response and state == "recommendations":
-        result = handle_follow_up_question(session, user_message)
+    elif not bot_response and state in {"recommendations", "follow_up"}:
+        result = await handle_follow_up_question_async(session, user_message)
+        followup_suggestions = result.followup_suggestions or None
 
         if result.action == "reset":
             case = session.get("case")
@@ -1033,4 +1192,4 @@ async def handle_symptom_case1(
         session_manager.save_message(session_id, "assistant", bot_response)
 
     logger.info(f"Symptom Case1 response state: {session.get('state')}")
-    return ChatNormalResponse(mode="normal", message=bot_response)
+    return ChatNormalResponse(mode="normal", message=bot_response, followup_suggestions=followup_suggestions)

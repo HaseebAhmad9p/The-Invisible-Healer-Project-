@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from .auth import require_admin_user
 from .routes import (
     blog_posts,
     categories,
@@ -28,7 +29,11 @@ def require_admin_enabled() -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
 
-router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin_enabled)])
+router = APIRouter(
+    prefix="/admin",
+    tags=["admin"],
+    dependencies=[Depends(require_admin_enabled), Depends(require_admin_user)],
+)
 
 # Existing routes
 router.include_router(health_issues.router)

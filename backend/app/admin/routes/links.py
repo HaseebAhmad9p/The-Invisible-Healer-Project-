@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, status
 from pydantic import ValidationError
 
-from ...schemas.admin import DiseaseSymptomLink
+from ...schemas.admin.health_issues import DiseaseSymptomLink
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import validate_disease_symptom_links
 

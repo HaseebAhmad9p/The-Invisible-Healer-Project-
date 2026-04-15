@@ -14,12 +14,8 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_consultation_public_id
-from ...schemas.admin import (
-    ConsultationRequest,
-    ConsultationRequestPayload,
-    ConsultationStatus,
-    DeleteResult,
-)
+from ...schemas.admin.care import ConsultationRequest, ConsultationRequestPayload
+from ...schemas.admin.common import ConsultationStatus, DeleteResult
 from ...services.storage.supabase_store import get_supabase_store
 
 router = APIRouter(prefix="/consultations", tags=["admin-consultations"])

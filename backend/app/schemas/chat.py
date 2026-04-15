@@ -7,7 +7,7 @@ from .questionnaire import Question
 class ChatRequest(BaseModel):
     session_id: str
     message: str
-    case: Optional[Literal[1, 2]] = None  # 1 = knows health issue, 2 = needs diagnosis
+    case: Optional[Literal[1]] = None  # case_1 only
 
 
 class ChatTurn(BaseModel):

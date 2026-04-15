@@ -110,7 +110,7 @@ def clean_doc_text(value: str) -> str:
     text = html.unescape(str(value)).replace("\xa0", " ")
     text = re.sub(r"(?i)<\s*br\s*/?\s*>", "\n", text)
     text = re.sub(r"(?i)</\s*p\s*>", "\n\n", text)
-    text = re.sub(r"(?i)<\s*li[^>]*>", "• ", text)
+    text = re.sub(r"(?i)<\s*li[^>]*>", "- ", text)
     text = re.sub(r"(?i)</\s*li\s*>", "\n", text)
     text = re.sub(r"<[^>]+>", " ", text)
     text = re.sub(r"\r\n?", "\n", text)

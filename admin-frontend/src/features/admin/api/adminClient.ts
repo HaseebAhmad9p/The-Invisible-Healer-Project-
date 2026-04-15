@@ -1,5 +1,6 @@
 import { apiConfig } from "@/api/config";
 import type { ApiError } from "@/shared/types/api";
+import { getAdminAuthorizationHeader } from "./adminAuth";
 
 const resolveAdminBaseUrl = () => {
   const explicit = import.meta.env.VITE_ADMIN_API_BASE_URL;
@@ -69,11 +70,13 @@ const handleResponse = async <T>(response: Response): Promise<T> => {
 const request = async <T>(path: string, options: RequestInit = {}) => {
   const hasBody = options.body !== undefined && options.body !== null;
   const method = String(options.method || "GET").toUpperCase();
+  const authHeaders = await getAdminAuthorizationHeader();
   const response = await fetch(buildUrl(path), {
     ...options,
     credentials: "include",
     headers: {
       ...csrfHeader(method),
+      ...authHeaders,
       ...(hasBody ? { "Content-Type": "application/json" } : {}),
       ...(options.headers ?? {}),
     },

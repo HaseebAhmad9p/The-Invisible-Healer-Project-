@@ -5,7 +5,6 @@ Builds follow-up context for session reload (used by session_manager).
 import logging
 from typing import Any
 
-from ..llm_router import _get_dataset
 from .base import (
     to_text,
     doc_text,
@@ -14,6 +13,7 @@ from .base import (
     pick_higher_dosage,
     question_product_decisions_by_symptom,
 )
+from .data_access import get_dataset
 
 logger = logging.getLogger(__name__)
 
@@ -156,11 +156,11 @@ def build_followup_context(session: dict) -> dict:
     confirmed_symptoms = session.get("confirmed_symptoms") or []
     disease_id = health_issue.get("id")
 
-    products = _get_dataset("products")
+    products = get_dataset("products")
     products_by_id = {p.get("id"): p for p in products if p.get("id")}
-    remedies = _get_dataset("remedies")
+    remedies = get_dataset("remedies")
     remedies_by_id = {r.get("id"): r for r in remedies if r.get("id")}
-    symptoms = _get_dataset("symptoms")
+    symptoms = get_dataset("symptoms")
     symptoms_by_id = {s.get("id"): s for s in symptoms if s.get("id")}
     question_decisions_by_symptom = question_product_decisions_by_symptom(session)
 
@@ -207,7 +207,7 @@ def build_followup_context(session: dict) -> dict:
         )
 
     # ROUTE 3: Symptom context routes
-    disease_symptoms = _get_dataset("disease_symptoms")
+    disease_symptoms = get_dataset("disease_symptoms")
     disease_symptom_map = {
         link.get("symptom_id"): link
         for link in disease_symptoms

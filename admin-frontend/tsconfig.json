@@ -17,7 +17,6 @@
     "noImplicitAny": false,
     "noFallthroughCasesInSwitch": false,
     "allowJs": true,
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },

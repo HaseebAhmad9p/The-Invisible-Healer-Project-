@@ -15,7 +15,8 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_remedy_id, preserve_rich_content
-from ...schemas.admin import DeleteResult, Metadata, Remedy, RemedyPayload
+from ...schemas.admin.common import DeleteResult, Metadata
+from ...schemas.admin.remedies import Remedy, RemedyPayload
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import cleanup_remedy_references, validate_remedy_references
 

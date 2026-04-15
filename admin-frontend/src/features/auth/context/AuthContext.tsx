@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import type { User, Session } from "@supabase/supabase-js";
+import { ADMIN_ACCESS_DENIED_MESSAGE, isAllowedAdminUserId } from "@/features/admin/utils/adminAccess";
 
 type AuthContextType = {
   user: User | null;
@@ -15,21 +16,42 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// 20 minutes
 const IDLE_TIMEOUT_MS = 20 * 60 * 1000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-
-  // Used to show "Session expired" on login screen
   const [logoutReason, setLogoutReason] = useState<string | null>(null);
-
-  // Idle timer refs
   const idleTimerRef = useRef<number | null>(null);
 
   const clearLogoutReason = () => setLogoutReason(null);
+
+  const clearAuthState = (reason: string | null = null) => {
+    setUser(null);
+    setSession(null);
+    setLogoutReason(reason);
+  };
+
+  const syncSession = async (nextSession: Session | null) => {
+    const nextUser = nextSession?.user ?? null;
+
+    if (!nextUser) {
+      setUser(null);
+      setSession(null);
+      return true;
+    }
+
+    if (!isAllowedAdminUserId(nextUser.id)) {
+      await supabase.auth.signOut();
+      clearAuthState(ADMIN_ACCESS_DENIED_MESSAGE);
+      return false;
+    }
+
+    setUser(nextUser);
+    setSession(nextSession);
+    return true;
+  };
 
   const clearIdleTimer = () => {
     if (idleTimerRef.current) {
@@ -41,7 +63,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const scheduleIdleLogout = () => {
     clearIdleTimer();
     idleTimerRef.current = window.setTimeout(async () => {
-      // Auto logout after idle timeout
       await supabase.auth.signOut();
       setUser(null);
       setSession(null);
@@ -50,29 +71,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // Get initial session
     supabase.auth
       .getSession()
-      .then(({ data: { session } }) => {
-        setSession(session);
-        setUser(session?.user ?? null);
+      .then(async ({ data: { session } }) => {
+        await syncSession(session);
         setIsLoading(false);
       })
       .catch(() => {
-        setSession(null);
-        setUser(null);
+        clearAuthState(null);
         setIsLoading(false);
       });
 
-    // Listen for auth changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setIsLoading(false);
+      void (async () => {
+        await syncSession(session);
+        setIsLoading(false);
+      })();
 
-      // If user signed out (token invalid / server side revoked / etc.)
       if (!session) {
         clearIdleTimer();
       }
@@ -84,18 +101,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Idle logout listeners (only when authenticated)
   useEffect(() => {
     if (!session) {
       clearIdleTimer();
       return;
     }
 
-    // Start idle timer as soon as session exists
     scheduleIdleLogout();
 
     const onActivity = () => {
-      // reset timer on any activity
       scheduleIdleLogout();
     };
 
@@ -114,26 +128,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       events.forEach((evt) => window.removeEventListener(evt, onActivity));
       clearIdleTimer();
     };
-    // IMPORTANT: session is the switch to turn this on/off
   }, [session]);
 
   const signIn = async (email: string, password: string) => {
-    // Clear previous session-expired messages when user tries again
     setLogoutReason(null);
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
+
+    const nextUser = data.user ?? data.session?.user ?? null;
+    if (!error && (!nextUser || !isAllowedAdminUserId(nextUser.id))) {
+      await supabase.auth.signOut();
+      clearAuthState(ADMIN_ACCESS_DENIED_MESSAGE);
+      return { error: new Error(ADMIN_ACCESS_DENIED_MESSAGE) };
+    }
 
     return { error: (error as Error) ?? null };
   };
 
   const signOut = async () => {
     await supabase.auth.signOut();
-    setUser(null);
-    setSession(null);
-    setLogoutReason(null);
+    clearAuthState(null);
     clearIdleTimer();
   };
 
@@ -148,7 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signOut,
     }),
-    [user, session, isLoading, logoutReason]
+    [user, session, isLoading, logoutReason],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

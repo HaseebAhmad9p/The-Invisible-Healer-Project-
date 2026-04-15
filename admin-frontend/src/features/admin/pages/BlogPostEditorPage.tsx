@@ -40,6 +40,12 @@ const headingOptions: { value: HeadingLevel; label: string }[] = [
   { value: "h3", label: "Heading 3" },
 ];
 
+const headingLevelMap: Record<Exclude<HeadingLevel, "paragraph">, 1 | 2 | 3> = {
+  h1: 1,
+  h2: 2,
+  h3: 3,
+};
+
 const toEditorContent = (value?: string) => {
   if (!value) return "";
   const hasHtml = /<[^>]+>/.test(value);
@@ -198,7 +204,7 @@ const BlogPostEditorPage = () => {
       editor.chain().focus().setParagraph().run();
       return;
     }
-    const level = Number(value.replace("h", ""));
+    const level = headingLevelMap[value];
     editor.chain().focus().setHeading({ level }).run();
   };
 

@@ -12,7 +12,8 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_food_category_id
-from ...schemas.admin import DeleteResult, FoodCategory, FoodCategoryPayload, Metadata
+from ...schemas.admin.common import DeleteResult, Metadata
+from ...schemas.admin.foods import FoodCategory, FoodCategoryPayload
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import cleanup_food_category_references
 

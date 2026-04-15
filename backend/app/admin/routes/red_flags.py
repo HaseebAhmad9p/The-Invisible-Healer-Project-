@@ -16,7 +16,7 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_red_flag_id
-from ...schemas.admin import DeleteResult
+from ...schemas.admin.common import DeleteResult
 from ...schemas.red_flag import RED_FLAG_ID_PATTERN, RedFlag, RedFlagMetadata, RedFlagPayload
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import cleanup_red_flag_references

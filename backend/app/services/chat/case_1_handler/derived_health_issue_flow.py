@@ -98,7 +98,8 @@ def _seed_case1_session_from_derived_health_issue(session: dict, derived_hi: dic
 
     We also seed symptoms_to_check with the matched symptom to keep the Case 1 questioning logic intact.
     """
-    session["case"] = session.get("case") or "case_1"  # keep your existing convention if already set
+    session["case"] = 1
+    session["case_1_track"] = "derived_health_issue"
     session["health_issue"] = derived_hi
     session["health_issue_id"] = derived_hi.get("id")
 

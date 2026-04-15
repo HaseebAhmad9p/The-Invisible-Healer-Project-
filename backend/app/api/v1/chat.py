@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from ...core.blocking_io import run_blocking_io
 from ...core.rate_limit import limiter, CHAT_RATE_LIMIT
 from .auth import get_current_user_from_cookie, require_csrf
 from ...schemas.chat import (
@@ -27,14 +28,19 @@ from ...schemas.chat import (
 from ...orchestrator import get_orchestrator
 from ...services.chat.session_manager import SessionAccessError, get_session_manager
 from ...services.chat.recommendation import get_recommendation_service
-from ...services.chat.greeting_service import is_pure_greeting, greeting_reply_for_state
+from ...services.chat.greeting_service import greeting_reply_for_state, is_pure_greeting, strip_leading_greeting
 from ...services.chat.flow_dispatcher import dispatch_chat
-from ...services.storage.supabase_store import get_supabase_store
 from ...services.chat.recommendation.data_fetchers import get_symptom_foods
 
 router = APIRouter(tags=["chat"])
 logger = logging.getLogger(__name__)
 MAX_CHAT_MESSAGE_CHARS = 4000
+
+
+def _normalize_requested_case(case_value: int | None) -> int | None:
+    if case_value is None:
+        return None
+    return 1
 
 
 def _format_question_response(question_data: dict) -> str:
@@ -91,7 +97,7 @@ def _short_text(value: object, limit: int = 160) -> str:
         text = text[: sentence_match.start() + 1]
     if len(text) <= limit:
         return text
-    return text[: limit - 1].rstrip() + "…"
+    return text[: limit - 1].rstrip() + "..."
 
 
 def _extract_first_image_url(content_html: object) -> str | None:
@@ -194,18 +200,11 @@ def _doctor_sort_key(doctor: dict) -> tuple[int, int, int, str]:
 
 def _load_doctors_for_preview(orchestrator) -> list[dict]:
     try:
-        doctors = get_supabase_store().list_entities("doctors")
-        if isinstance(doctors, list) and doctors:
-            return doctors
-    except Exception as exc:
-        logger.warning("Failed to load doctors from store for prescription preview: %s", exc)
-
-    try:
         doctors = orchestrator.get_dataset("doctors") or []
         if isinstance(doctors, list):
             return doctors
     except Exception as exc:
-        logger.warning("Failed to load doctors from orchestrator fallback: %s", exc)
+        logger.warning("Failed to load doctors for prescription preview: %s", exc)
 
     return []
 
@@ -379,7 +378,7 @@ def _format_prescription_text(
         else:
             reason = f"For {condition_name}" if condition_name else ""
 
-        lines.append(f"{item_num}. **{name}** — {reason}")
+        lines.append(f"{item_num}. **{name}** - {reason}")
         if dosage:
             lines.append(f"   Dosage: {dosage}")
         lines.append("")
@@ -394,7 +393,7 @@ def _format_prescription_text(
             target_symptoms = remedy.target_symptoms if hasattr(remedy, "target_symptoms") else remedy.get("target_symptoms", [])
 
             reason = ", ".join(target_symptoms[:2]) if target_symptoms else ""
-            lines.append(f"{item_num}. **{name}**" + (f" — {reason}" if reason else ""))
+            lines.append(f"{item_num}. **{name}**" + (f" - {reason}" if reason else ""))
             if usage:
                 lines.append(f"   Usage: {usage}")
             lines.append("")
@@ -565,11 +564,11 @@ def get_prescription_preview(
     logger.info(f"Prescription preview: session {session_id}, track = {track}")
 
     # ------------------------------------------------------------------------
-    # For info‑only flows (product, remedy, food), there is no prescription.
-    # Return a not‑ready response early.
+    # For info-only flows (product, remedy, food), there is no prescription.
+    # Return a not-ready response early.
     # ------------------------------------------------------------------------
     if track in {"product", "remedy", "food"}:
-        logger.info(f"Prescription preview called for {track} flow – returning not ready")
+        logger.info("Prescription preview called for %s flow - returning not ready", track)
         return HealthIssuePrescriptionResponse(
             flow="health_issue",  # placeholder, frontend only uses ready flag and notice
             session_id=session_id,
@@ -1026,17 +1025,24 @@ async def send_msg(
 ) -> ChatApiResponse:
     session_manager = get_session_manager()
     current_user_id = current_user.get("id")
+    requested_case = _normalize_requested_case(payload.case)
 
-    logger.info(f"Chat request: session_id={payload.session_id}, case={payload.case}")
+    logger.info(
+        "Chat request: session_id=%s requested_case=%s",
+        payload.session_id,
+        requested_case,
+    )
 
     try:
-        session = session_manager.get_session(payload.session_id, user_id=current_user_id)
+        session = await run_blocking_io(session_manager.get_session, payload.session_id, user_id=current_user_id)
     except SessionAccessError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
-    if payload.case is not None and session.get("case") is None:
-        session["case"] = payload.case
-        logger.info(f"Set case to {payload.case}")
+    if requested_case is not None and session.get("case") is None:
+        session["case"] = requested_case
+        logger.info("Set case to %s", requested_case)
+    elif session.get("case_1_track") and session.get("case") is None:
+        session["case"] = 1
 
     chat_turns = session["turns"]
     turn_number = len([t for t in chat_turns if t.role == "user"]) + 1
@@ -1078,7 +1084,7 @@ async def send_msg(
         timestamp=datetime.now(timezone.utc),
     )
     chat_turns.append(user_turn)
-    session_manager.save_message(payload.session_id, "user", user_message)
+    await run_blocking_io(session_manager.save_message, payload.session_id, "user", user_message)
 
     current_state = session.get("state", "initial")
     if is_pure_greeting(user_message):
@@ -1092,20 +1098,41 @@ async def send_msg(
         )
         chat_turns.append(assistant_turn)
 
-        session_manager.save_message(payload.session_id, "assistant", bot_response)
-        session_manager.save_session(payload.session_id, session, user_id=current_user_id)
+        await run_blocking_io(session_manager.save_message, payload.session_id, "assistant", bot_response)
+        await run_blocking_io(session_manager.save_session, payload.session_id, session, user_id=current_user_id)
 
         logger.info(f"Greeting handled globally (state={current_state})")
         return ChatNormalResponse(mode="normal", message=bot_response)
 
+    greeting_found, stripped_message = strip_leading_greeting(user_message)
+    routed_message = stripped_message if greeting_found and stripped_message else user_message
+
     # Route via Flow Dispatcher
-    response = await dispatch_chat(
-        session=session,
-        user_message=user_message,
-        turn_number=turn_number,
-        chat_turns=chat_turns,
-        session_id=payload.session_id,
-    )
+    try:
+        response = await dispatch_chat(
+            session=session,
+            user_message=routed_message,
+            turn_number=turn_number,
+            chat_turns=chat_turns,
+            session_id=payload.session_id,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception(
+            "Chat dispatch failed: session_id=%s state=%s track=%s error=%s",
+            payload.session_id,
+            session.get("state"),
+            session.get("case_1_track"),
+            exc,
+        )
+        response = ChatNormalResponse(
+            mode="normal",
+            message=(
+                "I'm having trouble loading the latest recommendation data right now. "
+                "Please try again in a moment."
+            ),
+        )
 
     # Safety: ensure we always append assistant turn for fallback paths
     last_turn = chat_turns[-1] if chat_turns else None
@@ -1122,8 +1149,16 @@ async def send_msg(
             timestamp=datetime.now(timezone.utc),
         )
         chat_turns.append(assistant_turn)
-        session_manager.save_message(payload.session_id, "assistant", msg)
+        await run_blocking_io(session_manager.save_message, payload.session_id, "assistant", msg)
 
-    session_manager.save_session(payload.session_id, session, user_id=current_user_id)
-    logger.info(f"Chat response: state={session.get('state')}, case={session.get('case')}")
+    if session.get("case_1_track") and session.get("case") is None:
+        session["case"] = 1
+
+    await run_blocking_io(session_manager.save_session, payload.session_id, session, user_id=current_user_id)
+    logger.info(
+        "Chat response: state=%s case=%s track=%s",
+        session.get("state"),
+        session.get("case"),
+        session.get("case_1_track"),
+    )
     return response

@@ -1,165 +1,129 @@
-import json
-import logging
-import os
-from pathlib import Path
+"""
+Deterministic greeting parsing for the chat API.
+
+This replaces the previous LLM-based greeting detector. Greeting analysis is a
+good fit for fast, predictable regex parsing and should not require a model
+call in production.
+"""
+
+from __future__ import annotations
+
+import re
 from functools import lru_cache
 from typing import Optional
 
-from openai import OpenAI
-from dotenv import load_dotenv
-
-from ...core.config import get_settings
-
-load_dotenv(Path(__file__).resolve().parents[3] / ".env")
-
-logger = logging.getLogger(__name__)
-
-_settings = get_settings()
-OPENAI_API_KEY = (_settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY") or "").strip()
-if OPENAI_API_KEY:
-    os.environ.setdefault("OPENAI_API_KEY", OPENAI_API_KEY)
-
-client = OpenAI(api_key=OPENAI_API_KEY, timeout=10.0) if OPENAI_API_KEY else None
-LLM_MODEL = os.getenv("LLM_MODEL", _settings.LLM_MODEL or "gpt-4o-mini")
-
-# Cache results to avoid duplicate LLM calls for same message
-@lru_cache(maxsize=100)
-def _cached_analyze(text: str) -> str:
-    """Cached LLM call - returns JSON string."""
-    return _call_llm_for_greeting(text)
+_RE_GREETING_PREFIX = re.compile(
+    r"^(?:\s*(?:hi|hello|hey|salam|assalamu alaikum|assalamualaikum|asalam o alaikum|"
+    r"assalam o alaikum|aoa|good morning|good afternoon|good evening|greetings)"
+    r"[\s,!.]*)+",
+    re.IGNORECASE,
+)
+_RE_OPTIONAL_FILLER = re.compile(r"^\s*(?:bro|buddy|sir|dear|team|doctor)\b[\s,!.]*", re.IGNORECASE)
+_RE_NAME_PREFIX = re.compile(
+    r"^\s*(?:i am|i'm|my name is|this is)\s+([A-Za-z][A-Za-z' -]{0,40})(?=$|[\s,!.])",
+    re.IGNORECASE,
+)
+_RE_SPACE = re.compile(r"\s+")
 
 
-def _call_llm_for_greeting(text: str) -> str:
-    """Make the actual LLM call for greeting analysis."""
-    system_prompt = """You analyze user messages for greetings. Understand naturally - don't rely on exact spelling.
-
-Greetings include:
-- English: hi, hello, hey, yo, good morning/afternoon/evening
-- Islamic: assalamu alaikum, salam, AoA (and all spelling variations)
-- Any polite opening like "how are you"
-
-Name introductions include:
-- "I am Muhammad", "I'm Ali", "my name is Sarah", "this is Ahmed"
-- The name comes AFTER phrases like "i am", "i'm", "my name is", "this is"
-
-Respond with JSON only:
-{
-  "is_greeting": true/false,
-  "is_pure_greeting": true/false,
-  "extracted_name": "Name" or null,
-  "remaining_content": "text after greeting/name" or ""
-}
-
-Examples:
-- "hi" → {"is_greeting": true, "is_pure_greeting": true, "extracted_name": null, "remaining_content": ""}
-- "hello i am ali" → {"is_greeting": true, "is_pure_greeting": true, "extracted_name": "Ali", "remaining_content": ""}
-- "aoa i have fever" → {"is_greeting": true, "is_pure_greeting": false, "extracted_name": null, "remaining_content": "i have fever"}
-- "salam bro my name is ahmed i have headache" → {"is_greeting": true, "is_pure_greeting": false, "extracted_name": "Ahmed", "remaining_content": "i have headache"}
-- "i have stomach pain" → {"is_greeting": false, "is_pure_greeting": false, "extracted_name": null, "remaining_content": "i have stomach pain"}
-"""
-
-    response = client.chat.completions.create(
-        model=LLM_MODEL,
-        temperature=0,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Analyze: \"{text}\""}
-        ]
-    )
-
-    result_text = response.choices[0].message.content.strip()
-
-    # Clean markdown formatting if present
-    if result_text.startswith("```"):
-        result_text = result_text.split("```")[1]
-        if result_text.startswith("json"):
-            result_text = result_text[4:]
-
-    return result_text.strip()
+def _normalize_space(text: str) -> str:
+    return _RE_SPACE.sub(" ", (text or "").strip())
 
 
+def _clean_tail(text: str) -> str:
+    return _normalize_space((text or "").lstrip(" ,.!?;:"))
+
+
+def _normalize_name(name: str) -> str:
+    raw = _normalize_space(name)
+    parts = [part.capitalize() for part in raw.split() if part]
+    return " ".join(parts)
+
+
+@lru_cache(maxsize=256)
 def analyze_greeting(text: str) -> dict:
     """
-    Use LLM to understand if message is a greeting and extract any name.
-    Results are cached to avoid duplicate LLM calls.
-
-    Returns:
-        {
-            "is_greeting": bool,       # Message starts with/is a greeting
-            "is_pure_greeting": bool,  # Only greeting, no other content
-            "extracted_name": str|None, # Name if user introduced themselves
-            "remaining_content": str    # Content after greeting (if any)
-        }
+    Parse greeting-only or greeting-prefixed messages without using an LLM.
     """
-    if not text or not text.strip():
+    raw = _normalize_space(text)
+    if not raw:
         return {
             "is_greeting": False,
             "is_pure_greeting": False,
             "extracted_name": None,
-            "remaining_content": ""
+            "remaining_content": "",
         }
 
-    try:
-        # Use cached LLM call
-        result_text = _cached_analyze(text.strip())
-        result = json.loads(result_text)
+    remaining = raw
+    greeting_found = False
+    extracted_name: str | None = None
 
-        return {
-            "is_greeting": result.get("is_greeting", False),
-            "is_pure_greeting": result.get("is_pure_greeting", False),
-            "extracted_name": result.get("extracted_name"),
-            "remaining_content": result.get("remaining_content", "")
-        }
+    greeting_match = _RE_GREETING_PREFIX.match(remaining)
+    if greeting_match:
+        greeting_found = True
+        remaining = _clean_tail(remaining[greeting_match.end():])
+        filler_match = _RE_OPTIONAL_FILLER.match(remaining)
+        if filler_match:
+            remaining = _clean_tail(remaining[filler_match.end():])
 
-    except Exception as e:
-        logger.error(f"Greeting analysis failed: {e}")
-        return {
-            "is_greeting": False,
-            "is_pure_greeting": False,
-            "extracted_name": None,
-            "remaining_content": text
-        }
+        name_match = _RE_NAME_PREFIX.match(remaining)
+        if name_match:
+            extracted_name = _normalize_name(name_match.group(1))
+            remaining = _clean_tail(remaining[name_match.end():])
+
+    return {
+        "is_greeting": greeting_found,
+        "is_pure_greeting": bool(greeting_found and not remaining),
+        "extracted_name": extracted_name,
+        "remaining_content": remaining,
+    }
 
 
 def is_pure_greeting(text: str) -> bool:
-    """Check if message is purely a greeting (no other content)."""
-    result = analyze_greeting(text)
-    return result["is_pure_greeting"]
+    """Return True when the message is only a greeting and nothing else."""
+    return bool(analyze_greeting(text).get("is_pure_greeting"))
 
 
 def strip_leading_greeting(text: str) -> tuple[bool, str]:
     """
-    Detect greeting at the START and return:
-    (greeting_found, remaining_text_after_greeting)
+    Strip a greeting prefix and return ``(greeting_found, remaining_content)``.
     """
     result = analyze_greeting(text)
-    return result["is_greeting"], result["remaining_content"]
+    return bool(result.get("is_greeting")), result.get("remaining_content", "")
 
 
 def extract_name(text: str) -> Optional[str]:
-    """Extract user's name if they introduced themselves."""
-    result = analyze_greeting(text)
-    return result["extracted_name"]
+    """Extract an introduced user name from a greeting-prefixed message."""
+    return analyze_greeting(text).get("extracted_name")
 
 
 def greeting_reply_for_state(state: str, user_message: str = "") -> str:
     """
-    Generate greeting response based on conversation state.
-    If user introduced themselves, personalize the response.
+    Generate a short state-aware greeting response.
     """
-    result = analyze_greeting(user_message)
-    name = result["extracted_name"]
+    name = extract_name(user_message)
+    hello_line = f"Hello {name}!" if name else "Hello!"
 
-    hello_line = f"Hello {name}! 👋" if name else "Hello! 👋"
-
-    if state == "asking_questions":
+    if state in {
+        "checking_symptom",
+        "asking_symptom_questions",
+        "asking_option_qualifiers",
+        "asking_option_inclusion",
+        "asking_option_followups",
+    }:
         return (
             f"{hello_line}\n\n"
-            "To continue, please answer the question above (e.g., **Yes/No** or the option number)."
+            "To continue, please answer the current question with the option, yes/no, or the requested detail."
+        )
+
+    if state in {"recommendations", "follow_up"}:
+        return (
+            f"{hello_line}\n\n"
+            "You can ask a follow-up question about your condition, symptoms, products, remedies, or foods."
         )
 
     return (
         f"{hello_line}\n\n"
-        "Please describe your symptoms (what you feel, where it is, and since when). "
-        "Example: *\"I have fever and sore throat for 2 days.\"*"
+        "Please describe your symptoms, where you feel them, and since when. "
+        'Example: "I have fever and sore throat for 2 days."'
     )

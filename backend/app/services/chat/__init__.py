@@ -1,12 +1,11 @@
 """
 Chat services module.
 
-This module contains the refactored chat functionality split into focused services:
+This module contains the production chat service entry points:
 - session_manager: Session CRUD and caching
 - health_issue_service: Health issue search and retrieval
 - symptom_service: Symptom search and matching
-- recommendation_service: Product and remedy recommendations
-- case1_handler: Case 1 flow (user knows their condition)
+- recommendation_service: Structured recommendations and follow-up context
 """
 
 from .session_manager import SessionManager, get_session_manager

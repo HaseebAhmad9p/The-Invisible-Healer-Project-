@@ -82,6 +82,12 @@ const headingOptions: { value: HeadingLevel; label: string }[] = [
   { value: "h3", label: "Heading 3" },
 ];
 
+const headingLevelMap: Record<Exclude<HeadingLevel, "paragraph">, 1 | 2 | 3> = {
+  h1: 1,
+  h2: 2,
+  h3: 3,
+};
+
 const toEditorContent = (value?: string) => {
   if (!value) return "";
   const hasHtml = /<[^>]+>/.test(value);
@@ -143,7 +149,6 @@ const toDiseaseSymptomInputs = (links: HealthIssue["related_symptoms"]): Disease
     weight: link.weight,
     is_hallmark: link.is_hallmark,
     typical: link.typical,
-    questions: link.questions ?? [],
     doc_hi_sym_html: link.doc_hi_sym_html,
     doc_hi_sym_text: link.doc_hi_sym_text,
     doc_ingredient_chunks: link.doc_ingredient_chunks,
@@ -194,6 +199,7 @@ const ENTITY_CONFIG: Record<EntityType, EntityConfig<unknown>> = {
       baseline_remedy_ids: entity.baseline_remedy_ids ?? [],
       baseline_product_docs: entity.baseline_product_docs ?? [],
       baseline_remedy_docs: entity.baseline_remedy_docs ?? [],
+      questions: entity.questions ?? [],
       status: entity.status,
       related_symptoms: toDiseaseSymptomInputs(entity.related_symptoms ?? []),
       foods_to_include: toFoodLinkInputs(entity.foods_to_include ?? []),
@@ -440,7 +446,7 @@ const EntityContentEditorPage = () => {
       editor.chain().focus().setParagraph().run();
       return;
     }
-    const level = Number(value.replace("h", ""));
+    const level = headingLevelMap[value];
     editor.chain().focus().setHeading({ level }).run();
   };
 

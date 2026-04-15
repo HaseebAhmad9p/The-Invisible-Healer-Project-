@@ -183,11 +183,15 @@ async def startup() -> None:
 
     # Initialize orchestrator (cache warm + background refresh)
     logger.info("[STARTUP] Initializing orchestrator...")
-    get_orchestrator().startup()
+    get_orchestrator().startup(source_available=app.state.supabase_connected)
     logger.info("[STARTUP] Orchestrator initialized.")
 
     # Pre-warm LLM cache with all health issues and symptoms
     # Run in background so startup is not blocked.
+    if not app.state.supabase_connected:
+        logger.warning("[STARTUP] Skipping LLM cache pre-warm because Supabase is unavailable.")
+        return
+
     try:
         from .services.llm_service import prewarm_cache
         logger.info("[STARTUP] Scheduling LLM cache pre-warm...")

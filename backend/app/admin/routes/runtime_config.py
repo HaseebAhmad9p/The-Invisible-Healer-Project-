@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from ...schemas.admin import FollowupPolicyConfig, FollowupPolicyUpdate
+from ...schemas.admin.runtime import FollowupPolicyConfig, FollowupPolicyUpdate
 from ...services.runtime_config_service import get_followup_policy, update_followup_policy
 
 router = APIRouter(prefix="/runtime-config", tags=["admin-runtime-config"])

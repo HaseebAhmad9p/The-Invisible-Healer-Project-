@@ -45,7 +45,7 @@ export type DeleteResult = {
 };
 
 // ============================================
-// EMBEDDED QUESTION TYPES (for Health-Issue Symptom Links)
+// EMBEDDED QUESTION TYPES (for Health Issues)
 // ============================================
 
 export type QuestionSignals = {
@@ -67,6 +67,23 @@ export type QuestionFlowDecision = {
   next_question_id?: string;
 };
 
+export type QuestionAnswerLogicOperator =
+  | "equals"
+  | "contains"
+  | "greater_than"
+  | "greater_than_or_equal"
+  | "less_than"
+  | "less_than_or_equal"
+  | "between";
+
+export type QuestionAnswerLogicRule = {
+  id: string;
+  operator: QuestionAnswerLogicOperator;
+  value?: string;
+  value_to?: string;
+  decision?: QuestionFlowDecision;
+};
+
 export type EmbeddedQuestion = {
   id: string;
   text: string;
@@ -79,6 +96,7 @@ export type EmbeddedQuestion = {
   signals?: QuestionSignals;
   on_yes?: QuestionFlowDecision;
   on_no?: QuestionFlowDecision;
+  answer_logic?: QuestionAnswerLogicRule[];
 };
 
 // ============================================
@@ -155,7 +173,6 @@ export type DiseaseSymptomLinkInput = {
   weight: number;
   is_hallmark: boolean;
   typical: Typicality;
-  questions?: EmbeddedQuestion[];
   doc_hi_sym_html?: string;
   doc_hi_sym_text?: string;
   doc_ingredient_chunks?: ProductIngredientDocs[];
@@ -189,12 +206,15 @@ export type HealthIssue = {
   baseline_remedy_ids: string[];
   baseline_product_docs: BaselineProductDoc[];
   baseline_remedy_docs: BaselineRemedyDoc[];
+  questions: EmbeddedQuestion[];
   status: HealthIssueStatus;
   metadata: EntityMetadata;
   related_symptoms: DiseaseSymptomLink[];
   foods_to_include: HealthIssueFoodLink[];
   foods_to_avoid: HealthIssueFoodLink[];
 };
+
+export type HealthIssueSummary = Pick<HealthIssue, "id" | "name" | "category_id" | "status" | "metadata">;
 
 export type HealthIssuePayload = Omit<HealthIssue, "metadata" | "related_symptoms" | "foods_to_include" | "foods_to_avoid"> & {
   id?: string;
@@ -248,6 +268,11 @@ export type Symptom = {
   linked_products: SymptomProductLinkInfo[];
   linked_remedies: SymptomRemedyLinkInfo[];
   metadata: EntityMetadata;
+};
+
+export type SymptomSummary = Pick<Symptom, "id" | "name" | "category_id" | "baseline_priority" | "metadata"> & {
+  linked_product_ids: string[];
+  linked_remedy_ids: string[];
 };
 
 export type SymptomPayload = Omit<Symptom, "metadata"> & { id?: string };
@@ -371,7 +396,7 @@ export type RedFlagPayload = {
 // LEGACY TYPES (kept for migration compatibility)
 // ============================================
 
-/** @deprecated Questions are now configured on health-issue symptom links */
+/** @deprecated Questions are now configured directly on health issues */
 export type Question = {
   id: string;
   category_id: string;
@@ -383,10 +408,10 @@ export type Question = {
   metadata: EntityMetadata;
 };
 
-/** @deprecated Questions are now configured on health-issue symptom links */
+/** @deprecated Questions are now configured directly on health issues */
 export type QuestionPayload = Omit<Question, "metadata"> & { id?: string };
 
-/** @deprecated Questions are now configured on health-issue symptom links */
+/** @deprecated Questions are now configured directly on health issues */
 export type SymptomQuestionLink = {
   symptom_id: string;
   question_id: string;

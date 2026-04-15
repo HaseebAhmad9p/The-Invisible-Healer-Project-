@@ -1,24 +1,5 @@
 """
-Flow Dispatcher (Pre-Router)
-
-Adds:
-- Track 4: Product Flow
-- Track 5: Remedy Flow
-- Track 6: Food Flow  (NEW)
-
-UPDATED (per your requirement):
-- There is NO case_3 in your project.
-- All flows live under case_1_handler.
-- We keep everything as case=1 and use session["case_1_track"] for ALL tracks:
-    "health_issue" | "derived_health_issue" | "symptom" | "product" | "remedy" | "food"
-
-IMPORTANT:
-- I did NOT change health_issue / derived_health_issue / symptom logic.
-- I ONLY fixed remedy_flow routing so it works when the user types just "keto diet"
-  (without needing "what is" or "?"), and improved remedy matching to match
-  "Keto Diet" -> "Ketogenic Diet" etc.
-- Product flow routing is kept as-is (still gated behind info intent).
-- Food flow is added, following the same pattern as product/remedy flows.
+Flow dispatcher for the unified case_1 chat stack.
 """
 
 from __future__ import annotations
@@ -31,7 +12,7 @@ from ...orchestrator import get_orchestrator
 from ...schemas.chat import ChatApiResponse, ChatNormalResponse
 from .followup import find_entity_mentions
 from .health_issue_service import get_health_issue_service
-from .session_manager import get_session_manager
+from .text_normalizer import normalize_chat_text
 
 # Case 1 handlers
 from .case_1_handler.health_issue_flow import handle_case1 as handle_health_issue_case1
@@ -40,14 +21,13 @@ from .case_1_handler.derived_health_issue_flow import (
     handle_case1_derived_from_symptom as handle_derived_health_issue_case1,
 )
 
-# Case 1 handlers (info mode flows also live here)
 from .case_1_handler.product_flow import handle_product_flow
 from .case_1_handler.remedy_flow import handle_remedy_flow
-from .case_1_handler.food_flow import handle_food_flow  # <-- NEW
+from .case_1_handler.food_flow import handle_food_flow
 
 logger = logging.getLogger(__name__)
 
-Case1Track = Literal["health_issue", "derived_health_issue", "symptom", "product", "remedy", "food"]  # added "food"
+Case1Track = Literal["health_issue", "derived_health_issue", "symptom", "product", "remedy", "food"]
 
 _RE_INFO_INTENT = re.compile(
     r"\b(what is|tell me about|information|details|ingredient|formulation|dose|dosage|how to use|"
@@ -101,16 +81,48 @@ def _looks_like_entity_only(user_message: str) -> bool:
     return len(msg.split()) <= 4
 
 
+def _normalize_chat_response(response: ChatApiResponse, chat_turns: list) -> ChatApiResponse:
+    """Normalize assistant output before it reaches the API layer."""
+    if isinstance(response, ChatNormalResponse):
+        response.message = normalize_chat_text(response.message or "")
+        if response.followup_suggestions:
+            normalized_suggestions = []
+            for item in response.followup_suggestions:
+                normalized = normalize_chat_text(item)
+                if normalized:
+                    normalized_suggestions.append(normalized)
+            response.followup_suggestions = normalized_suggestions or None
+
+    if chat_turns:
+        last_turn = chat_turns[-1]
+        if getattr(last_turn, "role", None) == "assistant":
+            last_turn.content = normalize_chat_text(getattr(last_turn, "content", ""))
+
+    return response
+
+
 def _clear_case_tracks(session: dict) -> None:
     """
-    Prevent cross-track contamination.
+    Reset flow-specific runtime state before starting a new track.
     """
     for k in (
-        # case 1 keys
         "health_issue",
         "health_issue_id",
+        "health_issue_questions",
+        "current_health_issue_question_index",
+        "matched_symptoms",
         "symptoms_to_check",
+        "confirmed_symptoms",
         "current_symptom_index",
+        "current_question_index",
+        "generated_question_symptom_index",
+        "answers",
+        "asked_questions",
+        "adaptive_mode",
+        "question_product_decisions",
+        "foods_to_include",
+        "foods_to_avoid",
+        "question_decision_trace",
         "health_issue_copy_from_symptom",
         "health_issue_is_derived_from_symptom",
         "derived_health_issue",
@@ -118,18 +130,34 @@ def _clear_case_tracks(session: dict) -> None:
         "derived_from_user_message",
         "symptom",
         "symptom_id",
+        "selected_options",
+        "excluded_options",
         "option_queue",
         "current_option_index",
         "current_option_followup_index",
-        "current_question_index",
+        "current_option_qualifier_index",
         "case_1_track",
-        # info mode keys (still case_1)
         "product",
         "product_id",
         "remedy",
         "remedy_id",
-        "food",          # <-- NEW
-        "food_id",       # <-- NEW
+        "food",
+        "food_id",
+        "followup_context",
+        "followup_turn_count",
+        "followup_question_log",
+        "followup_repeat_map",
+        "followup_last_intent",
+        "followup_last_route",
+        "followup_closed",
+        "last_opened_item",
+        "last_mentioned_entities",
+        "last_mentioned_product",
+        "last_mentioned_symptom",
+        "last_mentioned_remedy",
+        "last_mentioned_ingredient",
+        "last_mentioned_food",
+        "last_mentioned_focus",
     ):
         session.pop(k, None)
 
@@ -574,15 +602,16 @@ async def dispatch_chat(
     # 0) Continue existing flow if already started
     existing = await _continue_existing_track(session, user_message, turn_number, chat_turns, session_id)
     if existing is not None:
-        return existing
+        return _normalize_chat_response(existing, chat_turns)
 
-    # 1) Product routing (UNCHANGED behavior): only when it looks like a Q/A
+    # 1) Product routing: entity-aware product Q/A flow
     if _looks_like_info_query(user_message):
         product = _resolve_product_from_message(user_message)
         if product:
             logger.info("DISPATCH: routed -> product_flow (product id=%s)", _clean_text(product.get("id")))
             _prime_product_flow(session, product)
-            return await handle_product_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+            response = await handle_product_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+            return _normalize_chat_response(response, chat_turns)
 
     # 2) Remedy routing (allow short entity‑only inputs)
     if _looks_like_info_query(user_message) or _looks_like_entity_only(user_message):
@@ -590,15 +619,17 @@ async def dispatch_chat(
         if remedy:
             logger.info("DISPATCH: routed -> remedy_flow (remedy id=%s)", _clean_text(remedy.get("id")))
             _prime_remedy_flow(session, remedy)
-            return await handle_remedy_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+            response = await handle_remedy_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+            return _normalize_chat_response(response, chat_turns)
 
-    # 3) Food routing (NEW) – also allow short entity‑only inputs
+    # 3) Food routing (also allow short entity-only inputs)
     if _looks_like_info_query(user_message) or _looks_like_entity_only(user_message):
         food = _resolve_food_from_message(user_message)
         if food:
             logger.info("DISPATCH: routed -> food_flow (food id=%s)", _clean_text(food.get("id")))
             _prime_food_flow(session, food)
-            return await handle_food_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+            response = await handle_food_flow(session, user_message, turn_number, chat_turns, session_id=session_id)
+            return _normalize_chat_response(response, chat_turns)
 
     # 4) Existing: Try Health Issue search
     health_issue = _resolve_health_issue_from_message(user_message)
@@ -608,7 +639,8 @@ async def dispatch_chat(
             _clean_text(health_issue.get("id")),
         )
         _prime_health_issue_flow(session, health_issue)
-        return await handle_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+        response = await handle_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+        return _normalize_chat_response(response, chat_turns)
 
     # 5) Existing: Try Symptom match
     symptom = _resolve_symptom_from_message(user_message)
@@ -627,7 +659,14 @@ async def dispatch_chat(
                 _clean_text(mapped_hi.get("id")),
             )
             _prime_derived_health_issue_flow(session, mapped_hi, symptom=symptom, user_message=user_message)
-            return await handle_derived_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+            response = await handle_derived_health_issue_case1(
+                session,
+                user_message,
+                turn_number,
+                chat_turns,
+                session_id=session_id,
+            )
+            return _normalize_chat_response(response, chat_turns)
 
         if _symptom_allows_on_the_fly_derived(symptom):
             derived_hi = _build_derived_health_issue_from_symptom(symptom, user_message)
@@ -636,25 +675,29 @@ async def dispatch_chat(
                 _clean_text(derived_hi.get("id")),
             )
             _prime_derived_health_issue_flow(session, derived_hi, symptom=symptom, user_message=user_message)
-            return await handle_derived_health_issue_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+            response = await handle_derived_health_issue_case1(
+                session,
+                user_message,
+                turn_number,
+                chat_turns,
+                session_id=session_id,
+            )
+            return _normalize_chat_response(response, chat_turns)
 
         logger.info("DISPATCH: routed -> symptom_flow (pure symptom track)")
         _prime_symptom_flow(session, symptom, user_message)
-        return await handle_symptom_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+        response = await handle_symptom_case1(session, user_message, turn_number, chat_turns, session_id=session_id)
+        return _normalize_chat_response(response, chat_turns)
 
     # 6) Fallback
-    session_manager = get_session_manager()
-    if session_id:
-        try:
-            session_manager.save_message(session_id, "assistant", "")
-        except Exception:
-            pass
-
     logger.info("DISPATCH: fallback (no remedy, no health issue, no symptom match)")
-    return ChatNormalResponse(
-        mode="normal",
-        message=(
-            "I couldn't find a matching remedy, health issue, symptom, or food in my database. "
-            "Could you rephrase or provide an exact name/id?"
+    return _normalize_chat_response(
+        ChatNormalResponse(
+            mode="normal",
+            message=(
+                "I couldn't find a matching remedy, health issue, symptom, or food in my database. "
+                "Could you rephrase or provide an exact name/id?"
+            ),
         ),
+        chat_turns,
     )

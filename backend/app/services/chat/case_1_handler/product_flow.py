@@ -14,7 +14,7 @@ Rules:
 UPDATED (important):
 - This project uses ONLY case_type/case = 1 (or None initially).
 - Track identity is stored in session["case_1_track"] = "product"
-- We DO NOT set session["case"]=3 or session["case_3_track"] anymore.
+- We keep this flow entirely under case_1 / case_1_track.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from ....core.blocking_io import run_blocking_io, run_guarded_llm_call
 from ....orchestrator import get_orchestrator
 from ....schemas.chat import ChatApiResponse, ChatNormalResponse, ChatTurn
 from ....services.llm_service import client, LLM_MODEL, LLM_TEMPERATURE
@@ -301,7 +302,8 @@ def _answer_with_llm(user_message: str, ctx: dict[str, Any], missing_topics: set
     )
 
     try:
-        resp = client.chat.completions.create(
+        resp = run_guarded_llm_call(
+            client.chat.completions.create,
             model=LLM_MODEL,
             temperature=max(0.3, min(0.7, float(LLM_TEMPERATURE))),
             messages=[
@@ -407,7 +409,7 @@ async def handle_product_flow(
         )
         chat_turns.append(assistant_turn)
         if session_id:
-            session_manager.save_message(session_id, "assistant", bot_response)
+            await run_blocking_io(session_manager.save_message, session_id, "assistant", bot_response)
         return ChatNormalResponse(mode="normal", message=bot_response)
 
     # Lock case/track (ONLY case=1)
@@ -418,7 +420,7 @@ async def handle_product_flow(
     # Resolve product: either from session or from message
     product = session.get("product")
     if not (isinstance(product, dict) and _clean_text(product.get("id"))):
-        product = _search_product(user_message)
+        product = await run_blocking_io(_search_product, user_message)
         if not product:
             msg = (
                 "I couldn’t find that product in my database.\n\n"
@@ -432,7 +434,7 @@ async def handle_product_flow(
             )
             chat_turns.append(assistant_turn)
             if session_id:
-                session_manager.save_message(session_id, "assistant", msg)
+                await run_blocking_io(session_manager.save_message, session_id, "assistant", msg)
             return ChatNormalResponse(mode="normal", message=msg)
 
         session["product"] = product
@@ -440,7 +442,7 @@ async def handle_product_flow(
         session["state"] = "product"
 
     # If user mentions a different product, switch to it
-    mentioned = _search_product(user_message)
+    mentioned = await run_blocking_io(_search_product, user_message)
     if (
         mentioned
         and _clean_text(mentioned.get("id"))
@@ -451,7 +453,7 @@ async def handle_product_flow(
         session["product_id"] = product.get("id")
         session["state"] = "product"
 
-    bot_response = _final_product_answer(user_message, product)
+    bot_response = await run_blocking_io(_final_product_answer, user_message, product)
 
     assistant_turn = ChatTurn(
         count=turn_number,
@@ -462,6 +464,6 @@ async def handle_product_flow(
     chat_turns.append(assistant_turn)
 
     if session_id:
-        session_manager.save_message(session_id, "assistant", bot_response)
+        await run_blocking_io(session_manager.save_message, session_id, "assistant", bot_response)
 
     return ChatNormalResponse(mode="normal", message=bot_response)

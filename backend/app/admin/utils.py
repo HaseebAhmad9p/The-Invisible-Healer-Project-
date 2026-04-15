@@ -4,20 +4,50 @@ import os
 import re
 from typing import Any, Iterable
 
+from ..core.config import get_settings
+
 
 def is_admin_enabled() -> bool:
+    settings = get_settings()
     env_mode = (
-        os.environ.get("APP_ENV")
+        settings.APP_ENV
+        or os.environ.get("APP_ENV")
         or os.environ.get("ENV")
         or os.environ.get("ENVIRONMENT")
         or "dev"
     ).lower()
     is_prod = env_mode in {"prod", "production"}
     admin_flag = os.environ.get("ADMIN_ENABLED")
+    if admin_flag is None and settings.ADMIN_ENABLED is not None:
+        return settings.ADMIN_ENABLED
 
     if is_prod:
         return _is_truthy(admin_flag, default=False)
     return _is_truthy(admin_flag, default=True)
+
+
+def get_allowed_admin_user_ids() -> set[str]:
+    settings = get_settings()
+    raw_value = (
+        os.environ.get("ADMIN_ALLOWED_USER_IDS")
+        or settings.ADMIN_ALLOWED_USER_IDS
+        or ""
+    ).strip()
+    if not raw_value:
+        return set()
+    return {item.strip() for item in raw_value.split(",") if item.strip()}
+
+
+def is_admin_user_id(user_id: str | None) -> bool:
+    normalized_user_id = (user_id or "").strip()
+    if not normalized_user_id:
+        return False
+
+    allowed_user_ids = get_allowed_admin_user_ids()
+    if not allowed_user_ids:
+        return False
+
+    return normalized_user_id in allowed_user_ids
 
 
 def generate_health_issue_id(name: str, existing_ids: Iterable[str]) -> str:

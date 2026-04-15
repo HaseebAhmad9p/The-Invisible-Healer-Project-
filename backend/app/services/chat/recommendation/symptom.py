@@ -7,7 +7,6 @@ Builds recommendations for a single confirmed symptom, including symptom‑speci
 import logging
 from typing import Any
 
-from ..llm_router import _fetch_by_ids, _get_dataset
 from .base import (
     to_text,
     doc_text,
@@ -16,6 +15,7 @@ from .base import (
     pick_higher_dosage,
     question_product_decisions_by_symptom,
 )
+from .data_access import get_dataset
 from .data_fetchers import get_symptom_foods, get_red_flags_by_ids
 
 logger = logging.getLogger(__name__)
@@ -29,13 +29,13 @@ def _build_symptom_products_and_remedies(session: dict, symptom: dict) -> tuple[
     health_issue = session.get("health_issue")
     disease_id = health_issue.get("id") if health_issue else None
 
-    products_by_id = {p.get("id"): p for p in _get_dataset("products") if p.get("id")}
-    remedies_by_id = {r.get("id"): r for r in _get_dataset("remedies") if r.get("id")}
+    products_by_id = {p.get("id"): p for p in get_dataset("products") if p.get("id")}
+    remedies_by_id = {r.get("id"): r for r in get_dataset("remedies") if r.get("id")}
 
     # Get HI‑symptom link if disease exists
     disease_symptom_map = {}
     if disease_id:
-        ds_links = _get_dataset("disease_symptoms") or []
+        ds_links = get_dataset("disease_symptoms") or []
         disease_symptom_map = {
             link.get("symptom_id"): link
             for link in ds_links

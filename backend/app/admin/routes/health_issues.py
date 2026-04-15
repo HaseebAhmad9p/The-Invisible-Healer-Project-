@@ -14,15 +14,14 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_health_issue_id, preserve_rich_content
-from ...schemas.admin import (
-    DeleteResult,
+from ...schemas.admin.common import DeleteResult, Metadata
+from ...schemas.admin.foods import HealthIssueFoodLink, HealthIssueFoodLinkInput
+from ...schemas.admin.health_issues import (
     DiseaseSymptomLink,
     DiseaseSymptomLinkInput,
     HealthIssue,
-    HealthIssueFoodLink,
-    HealthIssueFoodLinkInput,
     HealthIssuePayload,
-    Metadata,
+    HealthIssueSummary,
 )
 from ...services.storage.supabase_store import get_supabase_store
 from ...services.validators.referential import (
@@ -34,17 +33,6 @@ router = APIRouter(prefix="/health-issues", tags=["admin-health-issues"])
 logger = logging.getLogger(__name__)
 
 store = get_supabase_store()
-
-
-def _supports_disease_symptom_questions() -> bool:
-    """Check if disease_symptoms table has questions column"""
-    try:
-        store.client.table("disease_symptoms").select("questions").limit(1).execute()
-        return True
-    except Exception as exc:
-        logger.warning("disease_symptoms.questions is unavailable: %s", exc)
-        return False
-
 
 def _supports_health_issue_questions() -> bool:
     """Check if health_issues table has questions column"""
@@ -58,14 +46,7 @@ def _supports_health_issue_questions() -> bool:
 
 def _ensure_questions_column_if_needed(payload: HealthIssuePayload) -> None:
     """Ensure database has required question columns before saving"""
-    has_related_symptom_questions = any(link.questions for link in payload.related_symptoms)
     has_health_issue_questions = bool(payload.questions)
-
-    if has_related_symptom_questions and not _supports_disease_symptom_questions():
-        raise_bad_request(
-            "Disease symptom question storage is not ready in database. Apply migration "
-            "'backend/supabase/migrations/016_add_disease_symptom_questions.sql' first."
-        )
 
     if has_health_issue_questions and not _supports_health_issue_questions():
         raise_bad_request(
@@ -78,45 +59,47 @@ def _parse_health_issue(raw: dict) -> HealthIssue:
     return parse_entity(HealthIssue, raw, "health issue")
 
 
+def _parse_health_issue_summary(raw: dict) -> HealthIssueSummary:
+    return parse_entity(HealthIssueSummary, raw, "health issue summary")
+
+
 def _parse_links(raw: list[dict]) -> list[DiseaseSymptomLink]:
     return parse_entity_list(DiseaseSymptomLink, raw, "disease symptom link")
 
 
+def _group_links_by(raw_links: list[dict], key: str) -> dict[str, list[dict]]:
+    grouped: dict[str, list[dict]] = {}
+    for link in raw_links:
+        parent_id = link.get(key)
+        if parent_id:
+            grouped.setdefault(str(parent_id), []).append(link)
+    return grouped
+
+
 def _links_for_disease(disease_id: str) -> list[DiseaseSymptomLink]:
-    raw_links = store.read_links("disease_symptoms.json")
-    links = _parse_links(raw_links)
-    return [link for link in links if link.disease_id == disease_id]
+    return _parse_links(store.get_links_for_disease(disease_id))
 
 
 def _replace_disease_links(
     disease_id: str,
     related: list[DiseaseSymptomLinkInput],
 ) -> list[DiseaseSymptomLink]:
-    raw_links = store.read_links("disease_symptoms.json")
-    remaining = [link for link in raw_links if link.get("disease_id") != disease_id]
     next_links = [
-        DiseaseSymptomLink(disease_id=disease_id, **link.model_dump()).model_dump(mode="json")
+        link.model_dump(mode="json")
         for link in related
     ]
-    store.write_links("disease_symptoms.json", remaining + next_links)
-    return [DiseaseSymptomLink.model_validate(item) for item in next_links]
+    return _parse_links(store.replace_disease_links(disease_id, next_links))
 
 
 def _parse_food_links(raw: list[dict]) -> list[HealthIssueFoodLink]:
     return parse_entity_list(HealthIssueFoodLink, raw, "health issue food link")
 
 
-def _food_links_for_health_issue(
-    health_issue_id: str,
-) -> tuple[list[HealthIssueFoodLink], list[HealthIssueFoodLink]]:
-    """Get food links for a health issue, split into include and avoid lists."""
-    raw_links = store.read_links("health_issue_foods.json")
-    all_links = [link for link in raw_links if link.get("health_issue_id") == health_issue_id]
-
+def _split_food_links(raw_links: list[dict]) -> tuple[list[HealthIssueFoodLink], list[HealthIssueFoodLink]]:
     include_links: list[HealthIssueFoodLink] = []
     avoid_links: list[HealthIssueFoodLink] = []
 
-    for link in all_links:
+    for link in raw_links:
         parsed = HealthIssueFoodLink.model_validate(link)
         if parsed.relationship_type == "include":
             include_links.append(parsed)
@@ -126,41 +109,39 @@ def _food_links_for_health_issue(
     return include_links, avoid_links
 
 
+def _food_links_for_health_issue(
+    health_issue_id: str,
+) -> tuple[list[HealthIssueFoodLink], list[HealthIssueFoodLink]]:
+    """Get food links for a health issue, split into include and avoid lists."""
+    return _split_food_links(store.get_foods_for_health_issue(health_issue_id))
+
+
 def _replace_food_links(
     health_issue_id: str,
     foods_to_include: list[HealthIssueFoodLinkInput],
     foods_to_avoid: list[HealthIssueFoodLinkInput],
 ) -> tuple[list[HealthIssueFoodLink], list[HealthIssueFoodLink]]:
     """Replace all food links for a health issue."""
-    raw_links = store.read_links("health_issue_foods.json")
-    remaining = [link for link in raw_links if link.get("health_issue_id") != health_issue_id]
-
     # Create include links
     include_links = [
-        HealthIssueFoodLink(
-            health_issue_id=health_issue_id,
-            relationship_type="include",
+        {
+            "relationship_type": "include",
             **link.model_dump(exclude={"relationship_type"}),
-        ).model_dump(mode="json")
+        }
         for link in foods_to_include
     ]
 
     # Create avoid links
     avoid_links = [
-        HealthIssueFoodLink(
-            health_issue_id=health_issue_id,
-            relationship_type="avoid",
+        {
+            "relationship_type": "avoid",
             **link.model_dump(exclude={"relationship_type"}),
-        ).model_dump(mode="json")
+        }
         for link in foods_to_avoid
     ]
 
-    all_new_links = include_links + avoid_links
-    store.write_links("health_issue_foods.json", remaining + all_new_links)
-
-    return (
-        [HealthIssueFoodLink.model_validate(item) for item in include_links],
-        [HealthIssueFoodLink.model_validate(item) for item in avoid_links],
+    return _split_food_links(
+        store.replace_health_issue_food_links(health_issue_id, include_links + avoid_links)
     )
 
 
@@ -168,12 +149,14 @@ def _replace_food_links(
 def list_health_issues() -> list[HealthIssue]:
     """List all health issues with their related symptoms and food links"""
     items = store.list_entities("health_issues")
+    symptom_links_by_issue = _group_links_by(store.read_links("disease_symptoms.json"), "disease_id")
+    food_links_by_issue = _group_links_by(store.read_links("health_issue_foods.json"), "health_issue_id")
     results: list[HealthIssue] = []
 
     for item in items:
         issue = _parse_health_issue(item)
-        related = _links_for_disease(issue.id)
-        foods_include, foods_avoid = _food_links_for_health_issue(issue.id)
+        related = _parse_links(symptom_links_by_issue.get(issue.id, []))
+        foods_include, foods_avoid = _split_food_links(food_links_by_issue.get(issue.id, []))
 
         results.append(
             issue.model_copy(
@@ -186,6 +169,12 @@ def list_health_issues() -> list[HealthIssue]:
         )
 
     return results
+
+
+@router.get("/summary", response_model=list[HealthIssueSummary])
+def list_health_issue_summaries() -> list[HealthIssueSummary]:
+    """List health issues with only the fields needed for admin tables."""
+    return [_parse_health_issue_summary(item) for item in store.list_entities("health_issues")]
 
 
 @router.get("/{entity_id}", response_model=HealthIssue)

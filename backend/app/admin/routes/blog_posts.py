@@ -16,12 +16,8 @@ from ..base import (
     raise_not_found,
 )
 from ..utils import generate_blog_post_id, generate_blog_slug
-from ...schemas.admin import (
-    BlogPost,
-    BlogPostPayload,
-    DeleteResult,
-    Metadata,
-)
+from ...schemas.admin.common import DeleteResult, Metadata
+from ...schemas.admin.content import BlogPost, BlogPostPayload
 from ...services.storage.supabase_store import get_supabase_store
 
 router = APIRouter(prefix="/blog-posts", tags=["admin-blog-posts"])

@@ -25,11 +25,13 @@ import json
 import asyncio
 import hashlib
 import logging
+import re
 from pathlib import Path
 from typing import Optional
 from openai import OpenAI
 from dotenv import load_dotenv
 
+from ..core.blocking_io import run_guarded_llm_call
 from ..orchestrator import get_orchestrator
 
 logger = logging.getLogger(__name__)
@@ -44,6 +46,51 @@ client = OpenAI(
 ) if OPENAI_API_KEY else None
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", 0.3))
+_QUESTION_STYLE_VERSION = "v4"
+
+
+def _env_flag(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "y", "on"}
+
+
+LLM_LIVE_INTAKE_ON_CACHE_MISS = _env_flag("LLM_LIVE_INTAKE_ON_CACHE_MISS", False)
+
+
+def _can_use_live_intake_llm() -> bool:
+    return client is not None and LLM_LIVE_INTAKE_ON_CACHE_MISS
+
+
+def _static_generated_symptom_question(symptom_name: str) -> str:
+    return (
+        f"You mentioned having **{symptom_name}**. Could you describe how it's affecting you - "
+        "for example, how severe it is or how long you've had it?"
+    )
+
+
+def _static_symptom_question_body(symptom_name: str, symptom_overview: str = "") -> str:
+    name = (symptom_name or "").strip()
+    lowered = f"{name} {symptom_overview or ''}".lower()
+
+    if any(term in lowered for term in ["blurred vision", "blurred", "cloudy vision", "vision"]):
+        return "Have you noticed any blurred or cloudy vision, or trouble seeing clearly?"
+    if any(term in lowered for term in ["cold feet", "cold hands", "hands & feet", "hands and feet", "numbness", "tingling"]):
+        return "Are your hands or feet feeling unusually cold, numb, or tingling?"
+    if "constipation" in lowered:
+        return "Have you been having constipation or trouble passing stool lately?"
+    if any(term in lowered for term in ["fatigue", "tired", "tiredness", "weakness", "low energy"]):
+        return "Have you been feeling more tired, weak, or low on energy than usual?"
+    if any(term in lowered for term in ["pain", "ache", "aches", "soreness"]):
+        return f"Has the {name.lower()} been affecting your daily activities or comfort?"
+
+    display_name = name or "this symptom"
+    return (
+        f"Have you noticed how **{display_name}** is affecting you, "
+        "such as getting worse, lasting longer, or interfering with daily activities?"
+    )
+
 
 def _cache_key(*args) -> str:
     """Generate a cache key from arguments."""
@@ -64,11 +111,20 @@ def clear_cache():
 # =============================================================================
 # STATIC FALLBACKS (Level 4 - Emergency)
 # =============================================================================
-def _static_symptom_check(symptom_name: str, health_issue_name: str, is_first: bool) -> str:
+def _static_symptom_check(
+    symptom_name: str,
+    health_issue_name: str,
+    is_first: bool,
+    symptom_overview: str = "",
+) -> str:
     """Static fallback for symptom check questions."""
     if is_first:
-        return f"I see you're dealing with **{health_issue_name}**. Let me ask a few questions to help you better.\n\nAre you experiencing **{symptom_name}**?"
-    return f"Are you also experiencing **{symptom_name}**?"
+        return (
+            f"I see you're dealing with **{health_issue_name}**. "
+            "Let me ask a few questions to understand how it's affecting you.\n\n"
+            f"{_static_symptom_question_body(symptom_name, symptom_overview)}"
+        )
+    return _static_symptom_question_body(symptom_name, symptom_overview)
 
 
 def _static_followup_question(symptom_name: str, question_text: str, question_type: str, options: list) -> str:
@@ -126,6 +182,7 @@ class LLMService:
         """Rephrase a symptom check question naturally with multi-level fallback."""
         normalized_overview = (symptom_overview or "").strip()
         cache_key = _cache_key(
+            _QUESTION_STYLE_VERSION,
             "symptom_check",
             symptom_name,
             health_issue_name,
@@ -138,65 +195,15 @@ class LLMService:
         if cached is not None:
             return cached
 
-        if client is None:
-            cache.record_fallback()
-            return _static_symptom_check(symptom_name, health_issue_name, is_first_symptom)
-
-        # Level 3: OpenAI LLM
-        try:
-            intro = ""
-            if is_first_symptom:
-                intro = f"The user said they have {health_issue_name}. Start by acknowledging this, then ask about the first symptom."
-            else:
-                intro = "Continue the conversation naturally by asking about the next symptom."
-
-            overview_context = (
-                f"Symptom overview context: {normalized_overview}\n\n"
-                if normalized_overview
-                else ""
-            )
-
-            response = client.chat.completions.create(
-                model=LLM_MODEL,
-                temperature=LLM_TEMPERATURE,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": """You are a friendly health assistant. Your job is to rephrase symptom questions naturally.
-
-RULES:
-- Be warm and conversational, not clinical
-- Keep responses short (1-2 sentences max)
-- Ask exactly one yes/no question about whether the user has the symptom
-- Don't add medical advice or information
-- Don't diagnose anything
-- If overview context is provided, use it to phrase the symptom in plain language
-- Do not ask any extra follow-up question"""
-                    },
-                    {
-                        "role": "user",
-                        "content": f"""{intro}
-
-Health issue: {health_issue_name}
-Symptom to ask about: {symptom_name}
-{overview_context}Rephrase this as a natural, friendly question asking if they have this symptom."""
-                    }
-                ]
-            )
-            result = response.choices[0].message.content.strip()
-
-            cache.set(cache_key, result, "symptom_check", health_issue_name, symptom_name)
-            cache.record_llm_call()
-
-            return result
-
-        except Exception as e:
-            logger.error(f"LLM rephrase_symptom_check failed: {e}")
-            cache.record_error()
-
-        # Level 4: Static fallback
         cache.record_fallback()
-        return _static_symptom_check(symptom_name, health_issue_name, is_first_symptom)
+        result = _static_symptom_check(
+            symptom_name,
+            health_issue_name,
+            is_first_symptom,
+            normalized_overview,
+        )
+        cache.set(cache_key, result, "symptom_check", health_issue_name, symptom_name)
+        return result
 
     @staticmethod
     def rephrase_followup_question(
@@ -207,14 +214,14 @@ Symptom to ask about: {symptom_name}
     ) -> str:
         """Rephrase a follow-up question with multi-level fallback."""
         options_key = tuple(options) if options else ()
-        cache_key = _cache_key("followup", symptom_name, question_text, question_type, options_key)
+        cache_key = _cache_key(_QUESTION_STYLE_VERSION, "followup", symptom_name, question_text, question_type, options_key)
 
         cache = get_orchestrator().llm_cache
         cached = cache.get(cache_key)
         if cached is not None:
             return cached
 
-        if client is None:
+        if not _can_use_live_intake_llm():
             cache.record_fallback()
             return _static_followup_question(symptom_name, question_text, question_type, options or [])
 
@@ -224,7 +231,8 @@ Symptom to ask about: {symptom_name}
             if options:
                 options_text = f"\nOptions to present: {', '.join(options)}"
 
-            response = client.chat.completions.create(
+            response = run_guarded_llm_call(
+                client.chat.completions.create,
                 model=LLM_MODEL,
                 temperature=LLM_TEMPERATURE,
                 messages=[
@@ -233,7 +241,7 @@ Symptom to ask about: {symptom_name}
                         "content": """You are a friendly health assistant. Rephrase follow-up questions naturally.
 
 RULES:
-- Be conversational and warm
+- Be conversational, warm, and a little more thoughtful than a plain template
 - Reference the specific symptom naturally
 - Keep it short (1-2 sentences)
 - If there are options, present them clearly
@@ -272,19 +280,20 @@ Rephrase this question naturally, making it feel like a caring conversation."""
     ) -> str:
         """Generate exactly ONE follow-up question for a symptom that has no embedded questions.
         Uses the symptom's overview text to craft a relevant, specific question."""
-        cache_key = _cache_key("generated_symptom_q", symptom_name, health_issue_name)
+        cache_key = _cache_key(_QUESTION_STYLE_VERSION, "generated_symptom_q", symptom_name, health_issue_name)
 
         cache = get_orchestrator().llm_cache
         cached = cache.get(cache_key)
         if cached is not None:
             return cached
 
-        if client is None:
+        if not _can_use_live_intake_llm():
             cache.record_fallback()
-            return f"You mentioned having **{symptom_name}**. Could you describe how it's affecting you — for example, how severe it is or how long you've had it?"
+            return _static_generated_symptom_question(symptom_name)
 
         try:
-            response = client.chat.completions.create(
+            response = run_guarded_llm_call(
+                client.chat.completions.create,
                 model=LLM_MODEL,
                 temperature=LLM_TEMPERATURE,
                 max_tokens=100,
@@ -323,7 +332,7 @@ Generate ONE follow-up question about this symptom."""
 
         # Static fallback
         cache.record_fallback()
-        return f"You mentioned having **{symptom_name}**. Could you describe how it's affecting you — for example, how severe it is or how long you've had it?"
+        return _static_generated_symptom_question(symptom_name)
 
     @staticmethod
     def parse_yes_no_answer(user_response: str) -> Optional[bool]:
@@ -350,6 +359,135 @@ Generate ONE follow-up question about this symptom."""
         return None
 
     @staticmethod
+    def _normalize_choice_text(value: str) -> str:
+        return re.sub(r"\s+", " ", (value or "").strip().lower())
+
+    @staticmethod
+    def _extract_numeric_value(user_response: str) -> float | None:
+        match = re.search(r"-?\d+(?:\.\d+)?", user_response or "")
+        if not match:
+            return None
+        try:
+            return float(match.group(0))
+        except ValueError:
+            return None
+
+    @staticmethod
+    def _extract_duration_value(user_response: str) -> tuple[float | None, str | None]:
+        text = (user_response or "").strip().lower()
+        match = re.search(
+            r"(-?\d+(?:\.\d+)?)\s*(hours?|hrs?|hr|days?|weeks?|wks?|wk|months?|mos?|mo)\b",
+            text,
+        )
+        if not match:
+            return None, None
+
+        try:
+            value = float(match.group(1))
+        except ValueError:
+            return None, None
+
+        raw_unit = match.group(2)
+        if raw_unit.startswith(("hour", "hr")):
+            unit = "hours"
+        elif raw_unit.startswith(("week", "wk")):
+            unit = "weeks"
+        elif raw_unit.startswith(("month", "mo")):
+            unit = "months"
+        else:
+            unit = "days"
+
+        return value, unit
+
+    @staticmethod
+    def _extract_scale_value(user_response: str, max_val: int) -> int | None:
+        numeric = LLMService._extract_numeric_value(user_response)
+        if numeric is not None:
+            rounded = int(round(numeric))
+            if 1 <= rounded <= max_val:
+                return rounded
+
+        lowered = (user_response or "").lower()
+        if "unbearable" in lowered or "worst" in lowered or "extreme" in lowered:
+            return max_val
+        if "severe" in lowered:
+            return max(2, round(max_val * 0.8))
+        if "moderate" in lowered:
+            return max(2, round(max_val * 0.5))
+        if "mild" in lowered or "slight" in lowered:
+            return max(1, round(max_val * 0.3))
+        return None
+
+    @staticmethod
+    def _match_single_choice_option(user_response: str, options: list[str]) -> str | None:
+        normalized_response = LLMService._normalize_choice_text(user_response)
+        if not normalized_response or not options:
+            return None
+
+        digits = re.findall(r"\b\d+\b", normalized_response)
+        for digit in digits:
+            index = int(digit) - 1
+            if 0 <= index < len(options):
+                return options[index]
+
+        normalized_options = [(option, LLMService._normalize_choice_text(option)) for option in options]
+
+        for option, normalized_option in normalized_options:
+            if normalized_response == normalized_option:
+                return option
+
+        for option, normalized_option in normalized_options:
+            if normalized_option and normalized_option in normalized_response:
+                return option
+
+        for option, normalized_option in normalized_options:
+            if normalized_option and normalized_response in normalized_option:
+                return option
+
+        return None
+
+    @staticmethod
+    def _match_multi_choice_options(user_response: str, options: list[str]) -> list[str]:
+        normalized_response = LLMService._normalize_choice_text(user_response)
+        if not normalized_response or not options:
+            return []
+
+        matches: list[str] = []
+        seen: set[str] = set()
+
+        digits = re.findall(r"\b\d+\b", normalized_response)
+        for digit in digits:
+            index = int(digit) - 1
+            if 0 <= index < len(options):
+                option = options[index]
+                if option not in seen:
+                    seen.add(option)
+                    matches.append(option)
+
+        for option in options:
+            normalized_option = LLMService._normalize_choice_text(option)
+            if normalized_option and normalized_option in normalized_response and option not in seen:
+                seen.add(option)
+                matches.append(option)
+
+        if matches:
+            return matches
+
+        segments = [
+            LLMService._normalize_choice_text(segment)
+            for segment in re.split(r",|/|;|\band\b", normalized_response)
+            if LLMService._normalize_choice_text(segment)
+        ]
+        normalized_options = {LLMService._normalize_choice_text(option): option for option in options}
+        for segment in segments:
+            option = normalized_options.get(segment)
+            if option and option not in seen:
+                seen.add(option)
+                matches.append(option)
+
+        return matches
+
+    @staticmethod
     def parse_answer(
         user_response: str,
         question_type: str,
@@ -358,20 +496,56 @@ Generate ONE follow-up question about this symptom."""
         """Parse natural language answers into structured data."""
         result = {"raw": user_response}
 
-        if client is None:
-            if question_type == "yes_no":
-                parsed = LLMService.parse_yes_no_answer(user_response)
-                result["value"] = parsed
-                if parsed is None:
-                    result["needs_clarification"] = True
+        if question_type == "yes_no":
+            parsed = LLMService.parse_yes_no_answer(user_response)
+            result["value"] = parsed
+            if parsed is None:
+                result["needs_clarification"] = True
+            return result
+
+        if question_type == "duration":
+            duration_value, duration_unit = LLMService._extract_duration_value(user_response)
+            if duration_value is not None:
+                result["value"] = duration_value
+                result["unit"] = duration_unit
                 return result
+
+        if question_type in ["scale_1_10", "scale_1_5"]:
+            max_val = 10 if question_type == "scale_1_10" else 5
+            scale_value = LLMService._extract_scale_value(user_response, max_val)
+            if scale_value is not None:
+                result["value"] = scale_value
+                return result
+
+        if question_type == "numeric":
+            numeric_value = LLMService._extract_numeric_value(user_response)
+            if numeric_value is not None:
+                result["value"] = numeric_value
+                return result
+
+        if question_type == "single_choice" and options:
+            matched_option = LLMService._match_single_choice_option(user_response, options)
+            if matched_option:
+                result["choice"] = matched_option
+                result["value"] = matched_option
+                return result
+
+        if question_type == "multi_choice" and options:
+            matched_options = LLMService._match_multi_choice_options(user_response, options)
+            if matched_options:
+                result["choices"] = matched_options
+                result["value"] = matched_options
+                return result
+
+        if not _can_use_live_intake_llm():
             result["value"] = user_response
             result["llm_disabled"] = True
             return result
 
         try:
             if question_type == "duration":
-                response = client.chat.completions.create(
+                response = run_guarded_llm_call(
+                    client.chat.completions.create,
                     model=LLM_MODEL,
                     temperature=0,
                     messages=[
@@ -391,7 +565,8 @@ If unclear, estimate. If no duration found, return {"value": null, "unit": null}
 
             elif question_type in ["scale_1_10", "scale_1_5"]:
                 max_val = 10 if question_type == "scale_1_10" else 5
-                response = client.chat.completions.create(
+                response = run_guarded_llm_call(
+                    client.chat.completions.create,
                     model=LLM_MODEL,
                     temperature=0,
                     messages=[
@@ -411,7 +586,8 @@ If unclear, estimate based on tone. If no rating found, return {{"value": 5}}"""
                 result.update(parsed)
 
             elif question_type == "single_choice" and options:
-                response = client.chat.completions.create(
+                response = run_guarded_llm_call(
+                    client.chat.completions.create,
                     model=LLM_MODEL,
                     temperature=0,
                     messages=[
@@ -429,12 +605,31 @@ Pick the closest match. If unclear, pick the most likely one."""
                 )
                 parsed = json.loads(response.choices[0].message.content.strip())
                 result.update(parsed)
+                if parsed.get("choice") and "value" not in result:
+                    result["value"] = parsed.get("choice")
 
-            elif question_type == "yes_no":
-                parsed = LLMService.parse_yes_no_answer(user_response)
-                result["value"] = parsed
-                if parsed is None:
-                    result["needs_clarification"] = True
+            elif question_type == "multi_choice" and options:
+                response = run_guarded_llm_call(
+                    client.chat.completions.create,
+                    model=LLM_MODEL,
+                    temperature=0,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": f"""Match the user response to any of these options: {options}
+Return JSON only: {{"choices": ["exact option text"]}}
+Include every option clearly selected by the user. If none match, return {{"choices": []}}."""
+                        },
+                        {
+                            "role": "user",
+                            "content": f"Match to options: \"{user_response}\""
+                        }
+                    ]
+                )
+                parsed = json.loads(response.choices[0].message.content.strip())
+                result.update(parsed)
+                if isinstance(parsed.get("choices"), list):
+                    result["value"] = parsed.get("choices")
 
             else:
                 result["value"] = user_response
@@ -460,7 +655,7 @@ Pick the closest match. If unclear, pick the most likely one."""
         if cached is not None:
             return cached
 
-        if client is None:
+        if not _can_use_live_intake_llm():
             cache.record_fallback()
             return _static_recommendations_intro(health_issue_name, confirmed_symptoms)
 
@@ -468,7 +663,8 @@ Pick the closest match. If unclear, pick the most likely one."""
         try:
             symptoms_text = ", ".join(confirmed_symptoms) if confirmed_symptoms else "your symptoms"
 
-            response = client.chat.completions.create(
+            response = run_guarded_llm_call(
+                client.chat.completions.create,
                 model=LLM_MODEL,
                 temperature=LLM_TEMPERATURE,
                 messages=[
@@ -566,7 +762,8 @@ Write a brief intro before showing recommendations."""
             return "I can only answer based on the saved recommendations and context in this session."
 
         try:
-            response = client.chat.completions.create(
+            response = run_guarded_llm_call(
+                client.chat.completions.create,
                 model=LLM_MODEL,
                 temperature=0.3,
                 messages=[
@@ -620,6 +817,10 @@ async def prewarm_cache():
     orchestrator = get_orchestrator()
     loaded_count = await asyncio.to_thread(orchestrator.llm_cache.prewarm)
     logger.info("Cache pre-warm: Loaded %s items from database cache to memory", loaded_count)
+
+    if not LLM_LIVE_INTAKE_ON_CACHE_MISS:
+        logger.info("Cache pre-warm: Live intake LLM generation disabled; loaded existing cache entries only")
+        return
 
     # Step 2: Schedule background generation (don't block startup)
     asyncio.create_task(_prewarm_generate_missing())

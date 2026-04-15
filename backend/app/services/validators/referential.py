@@ -3,14 +3,10 @@ from __future__ import annotations
 from typing import Protocol
 from fastapi import HTTPException, status
 
-from ...schemas.admin import (
-    DiseaseSymptomLink,
-    DiseaseSymptomLinkInput,
-    HealthIssuePayload,
-    RemedyPayload,
-    ProductPayload,
-    SymptomPayload,
-)
+from ...schemas.admin.health_issues import DiseaseSymptomLink, DiseaseSymptomLinkInput, HealthIssuePayload
+from ...schemas.admin.products import ProductPayload
+from ...schemas.admin.remedies import RemedyPayload
+from ...schemas.admin.symptoms import SymptomPayload
 
 
 class StoreProtocol(Protocol):
@@ -666,6 +662,68 @@ def _validate_baseline_category(
         )
 
 
+def _validate_question_decision(
+    decision: object,
+    product_ids: set[str],
+    question_ids: set[str],
+    context: str,
+) -> None:
+    if not decision:
+        return
+
+    next_question_id = getattr(decision, "next_question_id", None)
+    stop_questions = getattr(decision, "stop_questions", None)
+    if next_question_id:
+        if next_question_id not in question_ids:
+            _raise_bad_request(f"Unknown next_question_id in {context}", [next_question_id])
+        if stop_questions is True:
+            _raise_bad_request(
+                f"{context} cannot both stop remaining questions and jump to another question",
+                [next_question_id],
+            )
+
+    products = getattr(decision, "products", None) or []
+    missing_products = [
+        product.product_id
+        for product in products
+        if getattr(product, "product_id", None) not in product_ids
+    ]
+    if missing_products:
+        _raise_bad_request(f"Unknown product_id in {context}", missing_products)
+
+
+def _validate_health_issue_questions(payload: HealthIssuePayload, product_ids: set[str]) -> None:
+    question_ids: set[str] = set()
+    duplicate_question_ids: set[str] = set()
+
+    for question in payload.questions:
+        if question.id in question_ids:
+            duplicate_question_ids.add(question.id)
+        question_ids.add(question.id)
+
+    if duplicate_question_ids:
+        _raise_bad_request("Duplicate health issue question id", sorted(duplicate_question_ids))
+
+    for index, question in enumerate(payload.questions):
+        context = f"health issue question {index + 1} ({question.id})"
+        if not question.text.strip():
+            _raise_bad_request(f"Question text is required in {context}")
+
+        if question.type in {"single_choice", "multi_choice"} and len(question.options or []) < 2:
+            _raise_bad_request(f"Choice questions require at least 2 options in {context}")
+
+        if question.type == "yes_no":
+            _validate_question_decision(question.on_yes, product_ids, question_ids, f"{context} YES branch")
+            _validate_question_decision(question.on_no, product_ids, question_ids, f"{context} NO branch")
+            continue
+
+        for rule_index, rule in enumerate(question.answer_logic or []):
+            rule_context = f"{context} answer logic rule {rule_index + 1}"
+            if rule.operator == "between" and rule.value_to in {None, ""}:
+                _raise_bad_request(f"Between rules require a second value in {rule_context}")
+            _validate_question_decision(rule.decision, product_ids, question_ids, rule_context)
+
+
 def validate_health_issue_references(payload: HealthIssuePayload, store: StoreProtocol) -> None:
     if not payload.name.strip():
         _raise_bad_request("Health issue name is required")
@@ -687,6 +745,8 @@ def validate_health_issue_references(payload: HealthIssuePayload, store: StorePr
     missing_products = _missing_ids(payload.baseline_product_ids, product_ids)
     if missing_products:
         _raise_bad_request("Unknown baseline_product_ids", missing_products)
+
+    _validate_health_issue_questions(payload, product_ids)
 
     # Validate remedies exist
     remedy_ids = store.list_entity_ids("remedies")
