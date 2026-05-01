@@ -1,0 +1,16 @@
+-- ============================================
+-- Table: public.auth_sessions
+-- Rows: 6
+-- ============================================
+INSERT INTO public."auth_sessions" ("id", "session_token_hash", "user_id", "created_at", "expires_at", "revoked_at", "ip", "user_agent")
+SELECT "id", "session_token_hash", "user_id", "created_at", "expires_at", "revoked_at", "ip", "user_agent"
+FROM jsonb_populate_recordset(NULL::public."auth_sessions", $seed0$[{"id":"58da4a6b-abbf-4db1-a7a0-9aacb7f24de8","session_token_hash":"f522fbe2ad1f2195966655b6887f6b85d2c8e360e57b21497bd27a91a6c1ebed","user_id":"c59b1095-198f-4fd7-a03d-4b6b4576f472","created_at":"2026-02-24T06:59:36.950765+00:00","expires_at":"2026-03-26T06:59:36.578918+00:00","revoked_at":"2026-02-24T07:00:38.171872+00:00","ip":"127.0.0.1","user_agent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36"},{"id":"c08c58af-b224-4ab6-b77c-f6215636ff69","session_token_hash":"3a768da8da7f93ca529b7b59134573d1538a464e57e712fdeb68652cd04b602f","user_id":"dc248152-ab1e-490d-984e-18f1264468ac","created_at":"2026-02-24T07:28:52.285789+00:00","expires_at":"2026-03-26T07:28:51.893453+00:00","revoked_at":null,"ip":"testclient","user_agent":"testclient"},{"id":"d52d7c89-8c44-47a0-bdaa-fffcd6c17e47","session_token_hash":"a2ffaaad82d80f06fe87855df1019e933a6ba66551e5f93194a319efe47f67b4","user_id":"c59b1095-198f-4fd7-a03d-4b6b4576f472","created_at":"2026-02-24T07:00:48.502866+00:00","expires_at":"2026-03-26T07:00:48.103599+00:00","revoked_at":"2026-02-24T07:00:59.156584+00:00","ip":"127.0.0.1","user_agent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36"},{"id":"d8a06e32-a243-4a83-90a4-fdc061d07c2f","session_token_hash":"db51a813a6437d7afe08a0fc1497bacafc2dc9f2d2d9c574b1a249eed52272ae","user_id":"9945b764-1fd2-4bc6-b873-d77ff6a57e00","created_at":"2026-02-24T04:57:12.87471+00:00","expires_at":"2026-03-26T04:57:12.374862+00:00","revoked_at":"2026-02-24T04:57:13.838391+00:00","ip":"testclient","user_agent":"testclient"},{"id":"efaa72c8-6c10-4c4a-bad4-33c7d58923a2","session_token_hash":"95799f8864641efef4cc25a8bca83a49d8d35f417372d767b2876a2d95fee9da","user_id":"9945b764-1fd2-4bc6-b873-d77ff6a57e00","created_at":"2026-02-24T04:57:16.086966+00:00","expires_at":"2026-03-26T04:57:15.590739+00:00","revoked_at":null,"ip":"testclient","user_agent":"testclient"},{"id":"fe507e15-7497-4e9d-8690-65f965c8f039","session_token_hash":"d36e7bdcb7e5f8f9ff8e603b010a7c3c7c20fc1ce44266a6cc93e315ee882295","user_id":"c59b1095-198f-4fd7-a03d-4b6b4576f472","created_at":"2026-02-24T05:22:53.209541+00:00","expires_at":"2026-03-26T05:22:52.818483+00:00","revoked_at":null,"ip":"127.0.0.1","user_agent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36"}]$seed0$::jsonb)
+ON CONFLICT ("id") DO UPDATE SET
+    "session_token_hash" = EXCLUDED."session_token_hash",
+    "user_id" = EXCLUDED."user_id",
+    "created_at" = EXCLUDED."created_at",
+    "expires_at" = EXCLUDED."expires_at",
+    "revoked_at" = EXCLUDED."revoked_at",
+    "ip" = EXCLUDED."ip",
+    "user_agent" = EXCLUDED."user_agent";
+

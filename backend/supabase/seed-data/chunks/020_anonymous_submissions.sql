@@ -1,0 +1,5 @@
+-- ============================================
+-- Table: public.anonymous_submissions
+-- Rows: 0
+-- ============================================
+-- No rows in public.anonymous_submissions

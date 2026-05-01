@@ -1,0 +1,663 @@
+{
+  "meta": {
+    "started_at": "2026-03-01T05:24:47.138548Z",
+    "email": "gsd.followup.1772342683@example.com",
+    "session_id": "527c2c50-8751-4ec4-a4d7-e591cf2cbb9c",
+    "register_status": 201,
+    "register_body": {
+      "user": {
+        "id": "97107ea6-1050-49a2-b6c0-cd022f62243e",
+        "email": "gsd.followup.1772342683@example.com",
+        "email_verified": false,
+        "name": "GSD Tester",
+        "avatar_url": null,
+        "created_at": "2026-03-01T05:24:45.419965Z",
+        "last_login_at": "2026-03-01T05:24:45.771724Z"
+      }
+    },
+    "csrf_present": true,
+    "question_turns": 14,
+    "yes_answers": 0,
+    "reached_followup": true,
+    "followup_question_count_planned": 30
+  },
+  "transcript": [
+    {
+      "user": "I have type 2 diabetes.",
+      "case": 1,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "I understand that you're managing Type 2 diabetes, and I'm here to help! Have you been experiencing frequent urination lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "yes",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been feeling really thirsty lately, more than usual?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed any swelling, redness, or warmth in any part of your body lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed any unexpected weight gain lately that seems unusual for you?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been feeling more stressed or anxious lately, maybe with racing thoughts or trouble sleeping?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed that any cuts or sores are taking longer than usual to heal?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed if your blood pressure has been on the higher side lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been noticing that your hands and feet feel cold more often than usual?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been experiencing any blurry vision lately, where things seem a bit fuzzy or out of focus?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been experiencing any trouble with constipation, like passing stools less often or feeling like you can’t fully empty your bowels?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you noticed any signs of extra fat in your liver, like feeling unusually tired or having discomfort in your upper right abdomen?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you ever noticed that you snore loudly or feel like you’re gasping for air while you sleep?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been feeling more tired than usual or noticed any changes in your mood lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Have you been experiencing any numbness, tingling, or burning sensations in your hands or feet lately?",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "no",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "Please wait while I am going to suggest your prescription.\n\nPreparing recommendations for **Diabetes Type 2**…",
+        "followup_suggestions": null
+      }
+    },
+    {
+      "user": "Why do I have type 2 diabetes? Did I do something wrong?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "You asked for the deeper reasons behind Diabetes Type 2. Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. Health Disease: Diabetes Type 2 Category: Glucose Homeostasis System, Aliases: Type II Diabetes, T2DM, Diabetes Mellitus Type 2, Adult-onset diabetes, Non-insulin-dependent diabetes (NIDDM), Insulin-resistant diabetes, High blood sugar , Sugar disease Overview: Diabetes Mellitus as a System-Level Failure of Glucose Homeostasis Glucose control is a whole-body feedback system Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control...",
+        "followup_suggestions": [
+          "How serious is Diabetes Type 2?",
+          "How long before I improve?",
+          "When should I book a consultation?"
+        ]
+      }
+    },
+    {
+      "user": "Why are my hands and feet feeling numb sometimes?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "You asked why [Cold hands and feet](/symptoms/sym_cold_hands_and_feet) is linked with [Diabetes Type 2](/health-issues/dis_diabetes_type_2).\n\nCold Hands and Feet (Peripheral Cold Sensation) Cold hands and feet in Type 2 Diabetes Mellitus (T2DM) are primarily linked to peripheral vascular dysfunction and diabetic neuropathy , both driven by chronic hyperglycemia. Long-standing elevated blood glucose damages endothelial cells lining small blood vessels, leading to diabetic microangiopathy and reduced nitric oxide–mediated vasodilation[1]. As a result, blood flow to distal extremities (hands, feet, toes, fingers) becomes impaired, especially in cold environments. Reduced perfusion limits heat delivery to the skin, producing a persistent cold sensation even when ambient temperature is normal[1][2]. In parallel, diabetic peripheral neuropathy alters autonomic and sensory nerve function. Damage to small unmyelinated fibers disrupts normal thermoregulation and vasomotor control, causing inappropriate vasoconstriction in the extremities[2][3]. Patients may perceive coldness, numbness, or tingling despite objectively normal skin temperature. Advanced glycation end products (AGEs) and oxidative stress further injure both nerves and microvasculature, amplifying these symptoms[3][4]. Insulin resistance also contributes indirectly. In T2DM, impaired insulin signaling reduces skeletal muscle glucose uptake and mitochondrial efficiency, lowering local heat production. Combined with poor circulation, this metabolic inefficiency worsens distal cooling[4]. Over time, these mechanisms increase the risk of peripheral arterial disease (PAD) , where atherosclerotic narrowing of larger vessels further restricts blood flow to the legs and feet, intensifying coldness and increasing the risk of ulcers and delayed wound healing[5]. Key points: Cold hands and feet in T2DM result from impaired microvascular blood flow and autonomic neuropathy[1][2]. Chronic hyperglycemia causes endothelial dysfunction, AGEs, and oxidative stress, reducing heat delivery to extremities[3][4]. Neuropathy alters temperature perception and vasomotor control, while insulin resistance and PAD further exacerbate distal cold sensations[4][5].\n\nSource: [Cold hands and feet](/symptoms/sym_cold_hands_and_feet), [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Is it dangerous if my blood sugar goes high for a few hours?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "I can help, but I need one specific target.\nPlease ask about your condition, a symptom, a product, or a remedy.\n\nTry one of these:\n• Why is \"Cold hands and feet\" happening?",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "How long will it take before I start feeling better if I follow these recommendations?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "I can help, but I need one specific target.\nPlease ask about your condition, a symptom, a product, or a remedy.\n\nTry one of these:\n• Why is \"Cold hands and feet\" happening?",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Can type 2 diabetes be completely cured?",
+      "case": null,
+      "status": 200,
+      "response": {
+        "mode": "normal",
+        "message": "About Diabetes Type 2:\n\nBlood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nSource: [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+        "followup_suggestions": [
+          "Why is \"Cold hands and feet\" happening?"
+        ]
+      }
+    },
+    {
+      "user": "Why do I feel tired all the time even if I sleep properly?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What happens inside my body when my blood sugar increases?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "If I control my diet, will I still need medication?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Are my symptoms going to get worse over time?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What should I do if I suddenly feel shaky or dizzy?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What were my symptoms again?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Can you summarize my condition in simple words?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Which product helps the numbness most?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "How does the main product work inside my body?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Can I take this product with food?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What time of day should I take it?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What side effects should I watch for?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "How many days should I continue this routine?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What happens if I miss one dose?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Which remedy is best for daily use?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Can you explain the remedy step by step?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What foods should I strictly avoid?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What foods should I include daily?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Can I eat fruit if I have diabetes type 2?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Can stress make this condition worse?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Can sleep quality affect my sugar levels?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Should I start walking daily?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "How soon should I book a doctor consultation?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "Is this an emergency right now?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    },
+    {
+      "user": "What are the red flags for this condition?",
+      "case": null,
+      "status": 429,
+      "response": {
+        "error": "Rate limit exceeded: 20 per 1 minute"
+      }
+    }
+  ],
+  "followup_results": [
+    {
+      "question": "Why do I have type 2 diabetes? Did I do something wrong?",
+      "status": 200,
+      "mode": "normal",
+      "message": "You asked for the deeper reasons behind Diabetes Type 2. Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1] In type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2] Thyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms. While hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion. Health Disease: Diabetes Type 2 Category: Glucose Homeostasis System, Aliases: Type II Diabetes, T2DM, Diabetes Mellitus Type 2, Adult-onset diabetes, Non-insulin-dependent diabetes (NIDDM), Insulin-resistant diabetes, High blood sugar , Sugar disease Overview: Diabetes Mellitus as a System-Level Failure of Glucose Homeostasis Glucose control is a whole-body feedback system Blood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control...",
+      "followup_suggestions": [
+        "How serious is Diabetes Type 2?",
+        "How long before I improve?",
+        "When should I book a consultation?"
+      ]
+    },
+    {
+      "question": "Why are my hands and feet feeling numb sometimes?",
+      "status": 200,
+      "mode": "normal",
+      "message": "You asked why [Cold hands and feet](/symptoms/sym_cold_hands_and_feet) is linked with [Diabetes Type 2](/health-issues/dis_diabetes_type_2).\n\nCold Hands and Feet (Peripheral Cold Sensation) Cold hands and feet in Type 2 Diabetes Mellitus (T2DM) are primarily linked to peripheral vascular dysfunction and diabetic neuropathy , both driven by chronic hyperglycemia. Long-standing elevated blood glucose damages endothelial cells lining small blood vessels, leading to diabetic microangiopathy and reduced nitric oxide–mediated vasodilation[1]. As a result, blood flow to distal extremities (hands, feet, toes, fingers) becomes impaired, especially in cold environments. Reduced perfusion limits heat delivery to the skin, producing a persistent cold sensation even when ambient temperature is normal[1][2]. In parallel, diabetic peripheral neuropathy alters autonomic and sensory nerve function. Damage to small unmyelinated fibers disrupts normal thermoregulation and vasomotor control, causing inappropriate vasoconstriction in the extremities[2][3]. Patients may perceive coldness, numbness, or tingling despite objectively normal skin temperature. Advanced glycation end products (AGEs) and oxidative stress further injure both nerves and microvasculature, amplifying these symptoms[3][4]. Insulin resistance also contributes indirectly. In T2DM, impaired insulin signaling reduces skeletal muscle glucose uptake and mitochondrial efficiency, lowering local heat production. Combined with poor circulation, this metabolic inefficiency worsens distal cooling[4]. Over time, these mechanisms increase the risk of peripheral arterial disease (PAD) , where atherosclerotic narrowing of larger vessels further restricts blood flow to the legs and feet, intensifying coldness and increasing the risk of ulcers and delayed wound healing[5]. Key points: Cold hands and feet in T2DM result from impaired microvascular blood flow and autonomic neuropathy[1][2]. Chronic hyperglycemia causes endothelial dysfunction, AGEs, and oxidative stress, reducing heat delivery to extremities[3][4]. Neuropathy alters temperature perception and vasomotor control, while insulin resistance and PAD further exacerbate distal cold sensations[4][5].\n\nSource: [Cold hands and feet](/symptoms/sym_cold_hands_and_feet), [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ]
+    },
+    {
+      "question": "Is it dangerous if my blood sugar goes high for a few hours?",
+      "status": 200,
+      "mode": "normal",
+      "message": "I can help, but I need one specific target.\nPlease ask about your condition, a symptom, a product, or a remedy.\n\nTry one of these:\n• Why is \"Cold hands and feet\" happening?",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ]
+    },
+    {
+      "question": "How long will it take before I start feeling better if I follow these recommendations?",
+      "status": 200,
+      "mode": "normal",
+      "message": "I can help, but I need one specific target.\nPlease ask about your condition, a symptom, a product, or a remedy.\n\nTry one of these:\n• Why is \"Cold hands and feet\" happening?",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ]
+    },
+    {
+      "question": "Can type 2 diabetes be completely cured?",
+      "status": 200,
+      "mode": "normal",
+      "message": "About Diabetes Type 2:\n\nBlood glucose is not controlled by a single “diabetes organ.” It is regulated by a distributed control network that constantly balances (a) glucose entering the blood (from the small intestine after meals and from internal production—mainly liver and kidney—during fasting) against (b) glucose leaving the blood (mostly uptake into skeletal muscle and fat, plus continuous use by the brain and other tissues). When this network cannot keep glucose in a safe range across fed–fasted cycles, diabetes mellitus emerges as persistent hyperglycemia (high blood sugar). [1]\nIn type 2 diabetes especially, hyperglycemia is often the emergent result of multiple interacting defects—for example, insulin resistance in muscle and liver plus progressive pancreatic β‑cell dysfunction—rather than one isolated failure. [2]\n\nThyroid dysfunction at both extremes—underactive (hypothyroidism) and overactive (hyperthyroidism)—can disturb glucose homeostasis and contribute to diabetes, though through different mechanisms.\n\nWhile hypothyroidism slows metabolism and promotes insulin resistance, hyperthyroidism accelerates metabolic processes, increasing hepatic glucose production, intestinal glucose absorption, and insulin clearance. Excess thyroid hormones raise basal energy expenditure but also increase counter-regulatory hormone activity and hepatic gluconeogenesis. This can lead to post-meal hyperglycemia, impaired glucose tolerance, and unmasking or worsening of diabetes—particularly type 2 diabetes in predisposed individuals. In this way, hyperthyroidism represents a distinct endocrine failure node within the distributed glucose-control system, capable of destabilizing blood sugar regulation even in the presence of adequate insulin secretion.\n\nSource: [Diabetes Type 2](/health-issues/dis_diabetes_type_2)",
+      "followup_suggestions": [
+        "Why is \"Cold hands and feet\" happening?"
+      ]
+    },
+    {
+      "question": "Why do I feel tired all the time even if I sleep properly?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What happens inside my body when my blood sugar increases?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "If I control my diet, will I still need medication?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Are my symptoms going to get worse over time?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What should I do if I suddenly feel shaky or dizzy?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What were my symptoms again?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Can you summarize my condition in simple words?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Which product helps the numbness most?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "How does the main product work inside my body?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Can I take this product with food?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What time of day should I take it?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What side effects should I watch for?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "How many days should I continue this routine?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What happens if I miss one dose?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Which remedy is best for daily use?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Can you explain the remedy step by step?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What foods should I strictly avoid?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What foods should I include daily?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Can I eat fruit if I have diabetes type 2?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Can stress make this condition worse?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Can sleep quality affect my sugar levels?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Should I start walking daily?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "How soon should I book a doctor consultation?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "Is this an emergency right now?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    },
+    {
+      "question": "What are the red flags for this condition?",
+      "status": 429,
+      "mode": null,
+      "message": null,
+      "followup_suggestions": null
+    }
+  ],
+  "finished_at": "2026-03-01T05:25:46.837318Z"
+}

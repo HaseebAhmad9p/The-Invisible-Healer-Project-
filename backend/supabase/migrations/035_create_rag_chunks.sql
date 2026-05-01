@@ -1,0 +1,231 @@
+-- ============================================
+-- Migration 035: RAG chunk vector store
+-- Existing admin chunks are indexed as atomic retrieval units.
+-- ============================================
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
+
+CREATE TABLE IF NOT EXISTS public.rag_chunks (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  source_path TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  chunk_type TEXT NOT NULL,
+  relation_type TEXT,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  visibility TEXT NOT NULL DEFAULT 'public'
+    CHECK (visibility IN ('public', 'admin')),
+  parent_source_path TEXT,
+  chunk_index INTEGER NOT NULL DEFAULT 0,
+  chunk_strategy TEXT NOT NULL DEFAULT 'admin_atomic_parent',
+  token_estimate INTEGER,
+  embedding_model TEXT,
+  embedding extensions.vector(1536),
+  embedding_updated_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  search_tsv TSVECTOR GENERATED ALWAYS AS (
+    to_tsvector('english', COALESCE(title, '') || ' ' || COALESCE(content, ''))
+  ) STORED
+);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_source
+  ON public.rag_chunks (source_type, source_id, chunk_type);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_visibility
+  ON public.rag_chunks (visibility);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_content_hash
+  ON public.rag_chunks (content_hash);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_parent_source_path
+  ON public.rag_chunks (parent_source_path);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_chunk_strategy
+  ON public.rag_chunks (chunk_strategy);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_metadata
+  ON public.rag_chunks USING GIN (metadata);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_search_tsv
+  ON public.rag_chunks USING GIN (search_tsv);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_embedding_hnsw
+  ON public.rag_chunks
+  USING hnsw (embedding extensions.vector_cosine_ops)
+  WHERE embedding IS NOT NULL;
+
+DROP TRIGGER IF EXISTS update_rag_chunks_updated_at ON public.rag_chunks;
+CREATE TRIGGER update_rag_chunks_updated_at
+  BEFORE UPDATE ON public.rag_chunks
+  FOR EACH ROW
+  EXECUTE FUNCTION update_updated_at_column();
+
+ALTER TABLE public.rag_chunks ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS rag_chunks_service_role_all ON public.rag_chunks;
+CREATE POLICY rag_chunks_service_role_all
+  ON public.rag_chunks
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+REVOKE ALL ON public.rag_chunks FROM anon, authenticated;
+GRANT ALL ON public.rag_chunks TO service_role;
+
+CREATE OR REPLACE FUNCTION public.match_rag_chunks(
+  query_embedding extensions.vector(1536),
+  match_threshold FLOAT DEFAULT 0.68,
+  match_count INT DEFAULT 8,
+  filter JSONB DEFAULT '{}'::jsonb
+)
+RETURNS TABLE (
+  id UUID,
+  source_path TEXT,
+  source_type TEXT,
+  source_id TEXT,
+  chunk_type TEXT,
+  relation_type TEXT,
+  title TEXT,
+  content TEXT,
+  metadata JSONB,
+  parent_source_path TEXT,
+  chunk_index INTEGER,
+  chunk_strategy TEXT,
+  token_estimate INTEGER,
+  similarity FLOAT
+)
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT
+    chunks.id,
+    chunks.source_path,
+    chunks.source_type,
+    chunks.source_id,
+    chunks.chunk_type,
+    chunks.relation_type,
+    chunks.title,
+    chunks.content,
+    chunks.metadata,
+    chunks.parent_source_path,
+    chunks.chunk_index,
+    chunks.chunk_strategy,
+    chunks.token_estimate,
+    1 - (chunks.embedding <=> query_embedding) AS similarity
+  FROM public.rag_chunks AS chunks
+  WHERE chunks.embedding IS NOT NULL
+    AND chunks.visibility = COALESCE(NULLIF(filter->>'visibility', ''), 'public')
+    AND (NOT filter ? 'source_type' OR chunks.source_type = filter->>'source_type')
+    AND (NOT filter ? 'source_id' OR chunks.source_id = filter->>'source_id')
+    AND (NOT filter ? 'chunk_type' OR chunks.chunk_type = filter->>'chunk_type')
+    AND (NOT filter ? 'relation_type' OR chunks.relation_type = filter->>'relation_type')
+    AND (1 - (chunks.embedding <=> query_embedding)) >= match_threshold
+  ORDER BY chunks.embedding <=> query_embedding ASC
+  LIMIT LEAST(GREATEST(match_count, 1), 50);
+$$;
+
+CREATE OR REPLACE FUNCTION public.search_rag_chunks(
+  query_embedding extensions.vector(1536),
+  query_text TEXT DEFAULT '',
+  match_threshold FLOAT DEFAULT 0.68,
+  match_count INT DEFAULT 8,
+  filter JSONB DEFAULT '{}'::jsonb
+)
+RETURNS TABLE (
+  id UUID,
+  source_path TEXT,
+  source_type TEXT,
+  source_id TEXT,
+  chunk_type TEXT,
+  relation_type TEXT,
+  title TEXT,
+  content TEXT,
+  metadata JSONB,
+  parent_source_path TEXT,
+  chunk_index INTEGER,
+  chunk_strategy TEXT,
+  token_estimate INTEGER,
+  similarity FLOAT,
+  text_rank FLOAT,
+  rrf_score FLOAT
+)
+LANGUAGE sql
+STABLE
+AS $$
+  WITH params AS (
+    SELECT
+      CASE
+        WHEN NULLIF(BTRIM(query_text), '') IS NULL THEN NULL::tsquery
+        ELSE websearch_to_tsquery('english', query_text)
+      END AS text_query
+  ),
+  base AS (
+    SELECT chunks.*
+    FROM public.rag_chunks AS chunks
+    WHERE chunks.visibility = COALESCE(NULLIF(filter->>'visibility', ''), 'public')
+      AND (NOT filter ? 'source_type' OR chunks.source_type = filter->>'source_type')
+      AND (NOT filter ? 'source_id' OR chunks.source_id = filter->>'source_id')
+      AND (NOT filter ? 'chunk_type' OR chunks.chunk_type = filter->>'chunk_type')
+      AND (NOT filter ? 'relation_type' OR chunks.relation_type = filter->>'relation_type')
+  ),
+  vector_matches AS (
+    SELECT
+      base.id,
+      ROW_NUMBER() OVER (ORDER BY base.embedding <=> query_embedding ASC) AS vector_position,
+      1 - (base.embedding <=> query_embedding) AS similarity
+    FROM base
+    WHERE base.embedding IS NOT NULL
+      AND (1 - (base.embedding <=> query_embedding)) >= match_threshold
+    ORDER BY base.embedding <=> query_embedding ASC
+    LIMIT 50
+  ),
+  text_matches AS (
+    SELECT
+      base.id,
+      ROW_NUMBER() OVER (ORDER BY ts_rank_cd(base.search_tsv, params.text_query) DESC) AS text_position,
+      ts_rank_cd(base.search_tsv, params.text_query) AS text_rank
+    FROM base, params
+    WHERE params.text_query IS NOT NULL
+      AND base.search_tsv @@ params.text_query
+    ORDER BY ts_rank_cd(base.search_tsv, params.text_query) DESC
+    LIMIT 50
+  )
+  SELECT
+    chunks.id,
+    chunks.source_path,
+    chunks.source_type,
+    chunks.source_id,
+    chunks.chunk_type,
+    chunks.relation_type,
+    chunks.title,
+    chunks.content,
+    chunks.metadata,
+    chunks.parent_source_path,
+    chunks.chunk_index,
+    chunks.chunk_strategy,
+    chunks.token_estimate,
+    vector_matches.similarity,
+    text_matches.text_rank,
+    (
+      COALESCE(1.0 / (60 + vector_matches.vector_position), 0.0)
+      + COALESCE(1.0 / (60 + text_matches.text_position), 0.0)
+    ) AS rrf_score
+  FROM public.rag_chunks AS chunks
+  LEFT JOIN vector_matches ON vector_matches.id = chunks.id
+  LEFT JOIN text_matches ON text_matches.id = chunks.id
+  WHERE vector_matches.id IS NOT NULL OR text_matches.id IS NOT NULL
+  ORDER BY
+    rrf_score DESC,
+    vector_matches.similarity DESC NULLS LAST,
+    text_matches.text_rank DESC NULLS LAST
+  LIMIT LEAST(GREATEST(match_count, 1), 50);
+$$;
+
+GRANT EXECUTE ON FUNCTION public.match_rag_chunks(extensions.vector(1536), FLOAT, INT, JSONB) TO service_role;
+GRANT EXECUTE ON FUNCTION public.search_rag_chunks(extensions.vector(1536), TEXT, FLOAT, INT, JSONB) TO service_role;

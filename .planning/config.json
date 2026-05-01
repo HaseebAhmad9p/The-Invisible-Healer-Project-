@@ -1,0 +1,9 @@
+{
+  "workflow": "gsd",
+  "mode": "brownfield",
+  "milestone": "user-auth-chatbot",
+  "current_phase": 12,
+  "current_plan": "12-02-PLAN.md",
+  "security_guardrail_file": ".planning/SECURITY.md",
+  "security_threat_source": "security threat skill.md"
+}

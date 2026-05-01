@@ -1,0 +1,5 @@
+-- ============================================
+-- Table: public.auth_action_tokens
+-- Rows: 0
+-- ============================================
+-- No rows in public.auth_action_tokens

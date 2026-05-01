@@ -1,0 +1,135 @@
+# State
+
+- Date: 2026-05-01
+- Milestone: rag-basic-qa-intent-gated-guided-care
+- Current phase: 13
+- Current plan: 13-04 implementation complete; migration application/live embedding sync pending external DB access
+
+## Latest execution context
+
+- User asked to continue with next tasks after first follow-up backend pass.
+- Next tasks executed:
+  - chatbot dynamic follow-up chips
+  - admin runtime policy controls
+
+## Completed in this execution
+
+### Phase 11 (first pass retained)
+- Backend follow-up safety wrapper and session-tracking persistence.
+- Migration `026_followup_tracking_and_limits.sql`.
+
+### Phase 12 (new)
+- Added structured follow-up suggestions contract:
+  - backend `FollowUpResult.followup_suggestions`
+  - backend `ChatNormalResponse.followup_suggestions`
+  - case flows pass suggestions to API response.
+- Chatbot UI now renders clickable suggestion chips on latest assistant follow-up reply.
+- Added runtime config system for follow-up policy:
+  - migration `027_create_app_runtime_config.sql`
+  - service `runtime_config_service.py`
+  - admin endpoints:
+    - `GET /admin/runtime-config/followup-policy`
+    - `PUT /admin/runtime-config/followup-policy`
+  - admin settings page (replacing placeholder) to edit follow-up policy controls.
+
+## Verification
+
+- Backend compile:
+  - `cd backend && . .venv/bin/activate && python -m compileall app` passed.
+- Frontend builds:
+  - `npm run build --prefix chatbot-frontend` passed.
+  - `npm run build --prefix admin-frontend` passed.
+- Runtime spot-check:
+  - follow-up suggestion generation confirmed.
+  - runtime policy fallback to defaults confirmed when DB read unavailable.
+
+## Security gate status
+
+- No new secret logging added.
+- Runtime policy values are sanitized and bounded before use.
+- Fallback defaults preserve safe behavior if config store is unavailable.
+
+## New milestone direction
+
+- Add basic chatbot Q&A using RAG over existing admin chunks.
+- Do not re-split chunks in phase one; one existing admin chunk becomes one RAG chunk.
+- Use an LLM structured intent router for user intent.
+- Use embeddings/vector search for retrieval, not intent.
+- Remove regex-heavy routing from the main decision path in later plans, while retaining deterministic emergency safety, session continuation, reset, and explicit UI commands.
+- Existing guided health issue, symptom, derived health issue, and post-recommendation follow-up flows must remain behaviorally intact until intent-gated routing is added.
+
+## Phase 13 execution status
+
+- 13-01 code/migration artifacts created.
+- 13-02 RAG Q&A service implemented:
+  - history-aware query rewrite
+  - query embeddings
+  - hybrid retrieval
+  - grounded answer generation
+  - citations
+- 13-03 LLM intent router implemented before flow dispatch.
+- Basic Q&A and guided flows are now split at runtime.
+- Product/remedy/food guided handlers were removed; those topics now route through RAG Q&A.
+- Guided flow tracks are limited to health issue, derived health issue, and symptom.
+- 13-04 chatbot UI CTA/citations implemented.
+- Follow-up hardening pass added after user feedback:
+  - RAG indexing no longer uses regex cleanup/splitting.
+  - Active chatbot/RAG runtime no longer contains regex-based routing/parsing.
+  - Legacy route-based follow-up router was removed; post-recommendation follow-up now uses RAG QA.
+  - Admin chunks are preserved as parent chunks.
+  - Long admin chunks also produce retrieval-only child chunks using document-specific parent/child chunking.
+  - Basic QA uses history-aware query rewrite, query planning, multi-query hybrid retrieval, parent collapse, and grounded generation.
+  - Intent routing now uses hybrid LLM + RAG retrieval evidence before choosing basic Q&A vs guided flow.
+  - Chat sessions persist last intent, confidence, reason, and RAG evidence after migration.
+  - Added additive migrations for already-applied DBs:
+    - `backend/supabase/migrations/036_rag_parent_child_and_intent.sql`
+    - `backend/supabase/migrations-2/011_rag_parent_child_and_intent.sql`
+    - `backend/supabase/migrations/037_reload_postgrest_schema.sql`
+    - `backend/supabase/migrations-2/012_reload_postgrest_schema.sql`
+- Earlier dry-run chunk collection found 196 existing admin chunks; latest dry-run could not reload Supabase datasets because local DNS resolution failed.
+- Latest dry-run after parent/child chunking collected 462 chunks.
+- Live sync is blocked because Supabase reports `rag_chunks.parent_source_path` does not exist; run/re-run migration 011 and then migration 012 before live embedding sync.
+- Verification passed:
+  - backend compile
+  - chatbot frontend build
+  - earlier dry-run chunk sync
+- Supabase migration still needs to be applied before live embedding sync and real runtime retrieval.
+
+## Latest guided-flow RAG pass
+
+- Guided health issue, derived health issue, and symptom flows now generate a RAG-grounded recommendation answer at the recommendation transition.
+- Guided recommendation RAG uses the structured recommendation panel to build a retrieval query from:
+  - flow track
+  - primary health issue or symptom
+  - confirmed symptoms
+  - recommended products, remedies, foods to include, and foods to avoid
+  - relevant questionnaire answers and safety notes
+- Guided recommendation responses now return RAG citations when retrieval succeeds.
+- Post-recommendation follow-up answers now carry RAG citations through `FollowUpResult`.
+- Prescription preview text now prepends the stored RAG recommendation summary when available.
+- If the user asks an educational/basic question during an active guided flow, the chat API answers it through RAG and keeps the guided flow state unchanged.
+- Verification for this pass:
+  - `python3 -m compileall backend/app/api/v1/chat.py backend/app/services/chat backend/app/services/rag backend/app/services/llm_service.py backend/app/schemas/admin/runtime.py` passed.
+  - `PYTHONPATH=backend python3 -c "import app.main; print('backend import ok')"` passed.
+  - `npm run build --prefix chatbot-frontend` passed.
+  - Active chatbot/RAG regex search returned no matches.
+  - `python3 backend/scripts/sync_rag_chunks.py --dry-run --no-embeddings` collected 462 chunks.
+- Remaining blocker:
+  - Live Supabase schema still reports `rag_chunks.parent_source_path` missing from the PostgREST schema cache. Run/re-run `backend/supabase/migrations-2/011_rag_parent_child_and_intent.sql` and `backend/supabase/migrations-2/012_reload_postgrest_schema.sql`, then run `python3 backend/scripts/sync_rag_chunks.py --delete-stale`.
+
+## Latest basic-QA retrieval fix
+
+- User reported `what is weight gain` returned the "not enough matching information" fallback even though Weight Gain is a symptom.
+- Root cause confirmed:
+  - local admin chunk builder contains `symptoms/sym_weight_gain/content` and related Weight Gain chunks.
+  - live Supabase `rag_chunks` table currently has `0` rows.
+  - live sync is still blocked because `rag_chunks.parent_source_path` is missing from the live PostgREST schema.
+- Added local admin-chunk retrieval fallback in `backend/app/services/rag/retrieval.py`.
+  - If VectorDB search returns no rows or fails because Supabase RAG schema is not ready, retrieval falls back to the same generated admin chunks.
+  - This keeps normal QA, guided-flow recommendation grounding, and post-recommendation follow-up answers working from chunks while live VectorDB migration/sync is pending.
+- Verified:
+  - local retrieval for `what is weight gain` returns `symptoms/sym_weight_gain/content` as top result.
+  - `answer_basic_question("what is weight gain", [])` now returns a real Weight Gain answer with citations.
+  - backend compile passed.
+  - backend import passed.
+  - active chatbot/RAG regex search returned no matches.
