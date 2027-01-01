@@ -7,7 +7,7 @@ import QuestionnaireCard from "./QuestionnaireCard";
 import type { PrescriptionPreview } from "../api/prescriptionApi";
 import PrescriptionLaunchCard from "./prescription/PrescriptionLaunchCard";
 import DoctorConsultationCard from "./prescription/DoctorConsultationCard";
-import { ArrowDown, Sparkles } from "lucide-react";
+import { ArrowDown, Loader2, Sparkles } from "lucide-react";
 
 type ChatWindowProps = {
   messages: ChatMessage[];
@@ -43,8 +43,6 @@ const ChatWindow = ({
   onInputChange,
   onSend,
   started,
-  showTitle,
-  heroVisible,
   chatScrollRef,
   inputRef,
   isSending,
@@ -66,7 +64,6 @@ const ChatWindow = ({
 }: ChatWindowProps) => {
   const showQuestionnaire = Boolean(questionnaire);
   const messageCount = messages.length;
-  const hasMessages = messageCount > 0;
   const lastAssistantMessageId = [...messages].reverse().find((message) => message.role === "assistant")?.id;
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
@@ -75,7 +72,7 @@ const ChatWindow = ({
   useEffect(() => {
     if (messageCount === 0 && !showQuestionnaire) return;
     if (isNearBottomRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      bottomRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "end" });
     }
   }, [messageCount, showQuestionnaire, questionnaire?.question.qid]);
 
@@ -89,120 +86,55 @@ const ChatWindow = ({
   };
 
   const scrollToBottom = () => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    bottomRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "end" });
   };
 
-  // Hero / landing state — logo centered with input below
-  if (!started) {
-    return (
-      <div className="relative flex flex-col items-center justify-center h-full min-h-0 session-chat-surface">
-        <div className="flex flex-col items-center gap-6 w-full max-w-[680px] px-4">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-14 h-14 rounded-2xl bg-[hsl(var(--surface-700))] border border-[hsl(var(--border-subtle))] shadow-[var(--shadow-base)] flex items-center justify-center">
-              <Sparkles className="w-7 h-7 text-[hsl(var(--accent-200))]" />
-            </div>
-            <p className="text-xl text-[hsl(var(--text-primary))] font-medium">
-              How can I help you today?
-            </p>
-          </div>
-          <div className="w-full">
-            <InputBar
-              value={input}
-              onChange={onInputChange}
-              onSend={onSend}
-              inputRef={inputRef}
-              disabled={isSending}
-              caseType={caseType}
-              onRetry={onRetry}
-              canRetry={canRetry}
-              onStop={onStop}
-              onRegenerate={onRegenerate}
-              canRegenerate={canRegenerate}
-              onEditLast={onEditLast}
-              canEditLast={canEditLast}
-              isEditingLast={isEditingLast}
-              onCancelEdit={onCancelEdit}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Active chat state — messages with input pinned to bottom
   return (
-    <div className="relative flex flex-col h-full min-h-0 session-chat-surface">
-      <div className="flex flex-col flex-1 min-h-0">
-        <div
-          className="relative flex-1 min-h-0 overflow-y-auto hide-scrollbar"
-          ref={chatScrollRef}
-          onScroll={handleScroll}
-        >
-          <div className="max-w-[920px] w-full mx-auto px-5 sm:px-6 lg:px-8 py-8 space-y-6 pb-44">
-            {showQuestionnaire && questionnaire && onAnswer && (
-              <div className="card-premium p-4 w-full">
-                <QuestionnaireCard data={questionnaire} onAnswer={onAnswer} disabled={isSending} />
-              </div>
-            )}
-
-            {messages.map((message) => (
-              <MessageBubble
-                key={message.id}
-                message={message}
-                showFollowupSuggestions={message.role === "assistant" && message.id === lastAssistantMessageId}
-                onSuggestionClick={(suggestion) => onSend(suggestion)}
-                onActionClick={(action) => onSend(action.message, { action: action.id })}
-              />
-            ))}
-
-            {prescriptionPreview?.ready && onOpenPrescription && !isPrescriptionPreparing && (
-              <div className="pt-1 space-y-3">
-                <PrescriptionLaunchCard
-                  onOpen={onOpenPrescription}
-                  productCount={prescriptionPreview.products?.length || 0}
-                  remedyCount={prescriptionPreview.remedies?.length || 0}
-                />
-                {prescriptionPreview.recommended_doctor && (
-                  <DoctorConsultationCard doctor={prescriptionPreview.recommended_doctor} />
-                )}
-              </div>
-            )}
-            <div ref={bottomRef} />
+    <div className="qa-chat">
+      <header className="qa-chat-header">
+        <h1><span className={`qa-status-dot ${isSending ? "qa-status-busy" : ""}`} aria-hidden="true" />Guided health interview</h1>
+        <span className="qa-header-caption">YOUR CONVERSATION</span>
+      </header>
+      <div className="qa-chat-scroll" ref={chatScrollRef} onScroll={handleScroll}>
+        {!started && messages.length === 0 ? (
+          <div className="qa-welcome">
+            <span className="qa-assistant-avatar"><Sparkles aria-hidden="true" /></span>
+            <h2>What's on your mind?</h2>
+            <p>Share a concern or ask a health question.<br />We'll take it one question at a time.</p>
           </div>
-
-          {showScrollButton && (
-            <button
-              type="button"
-              onClick={scrollToBottom}
-              className="fixed right-6 bottom-28 z-20 inline-flex items-center gap-2 rounded-full border border-[hsl(var(--border-default))] bg-[hsl(var(--surface-700))] px-3 py-2 text-xs text-[hsl(var(--text-secondary))] shadow-[var(--shadow-base)] backdrop-blur hover:text-[hsl(var(--text-primary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--brand-focus))]"
-            >
-              <ArrowDown className="w-4 h-4" />
-              Jump to latest
-            </button>
-          )}
-        </div>
+        ) : (
+          <div className="qa-transcript" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text">
+            {messages.map(message => (
+              <MessageBubble key={message.id} message={message}
+                disabled={isSending}
+                showFollowupSuggestions={!showQuestionnaire && message.role === "assistant" && message.id === lastAssistantMessageId}
+                onSuggestionClick={suggestion => onSend(suggestion)}
+                onActionClick={action => onSend(action.message, { action: action.id })} />
+            ))}
+            {showQuestionnaire && questionnaire && onAnswer && (
+              <QuestionnaireCard data={questionnaire} onAnswer={onAnswer} disabled={isSending} />
+            )}
+            {isSending && <div className="qa-thinking" role="status"><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Preparing your response…</div>}
+            {prescriptionPreview?.ready && onOpenPrescription && !isPrescriptionPreparing && (
+              <div className="qa-recommendations">
+                <PrescriptionLaunchCard onOpen={onOpenPrescription}
+                  productCount={prescriptionPreview.products?.length || 0}
+                  remedyCount={prescriptionPreview.remedies?.length || 0} />
+                {prescriptionPreview.recommended_doctor && <DoctorConsultationCard doctor={prescriptionPreview.recommended_doctor} />}
+              </div>
+            )}
+          </div>
+        )}
+        <div ref={bottomRef} />
       </div>
-
-      <div className="w-full max-w-[920px] mx-auto px-4 pb-4 pt-3 sticky bottom-0 z-10 bg-gradient-to-t from-[hsl(var(--background))] via-[hsl(var(--background))]/95 to-transparent backdrop-blur">
-        <InputBar
-          value={input}
-          onChange={onInputChange}
-          onSend={onSend}
-          inputRef={inputRef}
-          disabled={isSending}
-          caseType={caseType}
-          onRetry={onRetry}
-          canRetry={canRetry}
-          onStop={onStop}
-          onRegenerate={onRegenerate}
-          canRegenerate={canRegenerate}
-          onEditLast={onEditLast}
-          canEditLast={canEditLast}
-          isEditingLast={isEditingLast}
-          onCancelEdit={onCancelEdit}
-        />
+      {showScrollButton && <button type="button" onClick={scrollToBottom} className="qa-jump-latest"><ArrowDown size={15} aria-hidden="true" />Jump to latest</button>}
+      <div className="qa-composer-dock">
+        <InputBar value={input} onChange={onInputChange} onSend={onSend} inputRef={inputRef}
+          disabled={isSending} caseType={caseType} onRetry={onRetry} canRetry={canRetry}
+          onStop={onStop} onRegenerate={onRegenerate} canRegenerate={canRegenerate}
+          onEditLast={onEditLast} canEditLast={canEditLast} isEditingLast={isEditingLast} onCancelEdit={onCancelEdit} />
+        <p className="qa-composer-note">Educational guidance only. For medical concerns, consult a healthcare professional.</p>
       </div>
-
     </div>
   );
 };

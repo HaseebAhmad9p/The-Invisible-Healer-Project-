@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from "react";
-import { Paperclip, Send, Volume2 } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { healthIssueApi, type HealthIssueSuggestion } from "@/features/chat/api/healthIssueApi";
 
@@ -117,6 +117,7 @@ const InputBar = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (disabled || event.nativeEvent.isComposing) return;
     if (slashState && suggestions.length > 0) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
@@ -146,8 +147,8 @@ const InputBar = ({
   const showSuggestions = Boolean(slashState);
 
   return (
-    <div className="relative w-full">
-      <div className="mb-2 flex flex-wrap gap-2">
+    <div className="qa-composer relative w-full">
+      <div className="qa-composer-tools">
         {canRetry && onRetry && (
           <button
             type="button"
@@ -234,50 +235,28 @@ const InputBar = ({
         </div>
       )}
 
-      <div className="w-full h-14 rounded-[var(--radius-pill)] border border-[hsl(var(--border-default))] bg-[hsl(var(--surface-800))] shadow-[var(--shadow-base)] backdrop-blur-md px-3 flex items-center gap-2 transition focus-within:ring-2 focus-within:ring-[hsl(var(--brand-focus))] focus-within:ring-offset-2 focus-within:ring-offset-[hsl(var(--bg-app))]">
-        <button
-          type="button"
-          aria-label="Attach"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[hsl(var(--text-tertiary))] hover:bg-[hsl(var(--surface-700))] hover:text-[hsl(var(--text-primary))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--brand-focus))] disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
-          disabled={disabled}
-        >
-          <Paperclip className="w-5 h-5" />
-        </button>
-
+      <div className="qa-input-box">
         <textarea
           ref={inputRef}
           value={value}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
-          placeholder="What do you want to know?"
+          placeholder="Your next step starts with a conversation"
+          aria-label="Your message"
           rows={1}
-          className="flex-1 h-10 bg-transparent resize-none border-0 text-[15px] leading-relaxed text-[hsl(var(--text-primary))] placeholder:text-[hsl(var(--text-tertiary))] focus-visible:outline-none overflow-y-auto px-2 py-2"
+          className="qa-input-text"
           disabled={disabled}
         />
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            aria-label="Text to speech"
-            onClick={() => {}}
-            disabled={disabled}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[hsl(var(--border-subtle))] text-[hsl(var(--text-secondary))] hover:bg-[hsl(var(--surface-700))] hover:text-[hsl(var(--text-primary))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--brand-focus))] disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            <Volume2 className="w-5 h-5" />
-          </button>
           <button
             type="button"
             aria-label="Send"
             onClick={() => onSend()}
-            disabled={disabled}
-            className={cn(
-              "inline-flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--accent-200))] text-[hsl(var(--text-inverse))]",
-              "hover:bg-[hsl(var(--accent-100))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--brand-focus))] disabled:opacity-60 disabled:cursor-not-allowed",
-            )}
+            disabled={disabled || !value.trim()}
+            className="qa-send-button"
           >
-            <Send className="w-4 h-4" />
+            <ArrowUpRight size={22} aria-hidden="true" />
           </button>
-        </div>
       </div>
     </div>
   );

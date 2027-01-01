@@ -65,6 +65,7 @@ const Chat = () => {
 
   return (
     <SessionShell
+      variant="interview"
       entries={history}
       context={sessionContext}
       onNewChat={startNewSession}

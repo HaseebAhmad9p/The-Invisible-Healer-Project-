@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import type { QuestionnaireResponse } from "../types";
@@ -37,24 +38,29 @@ const QuestionnaireCard = ({ data, onAnswer, disabled }: QuestionnaireCardProps)
   };
 
   return (
-    <div className="rounded-[16px] border border-[hsl(var(--stroke-200))] bg-[hsl(var(--surface-700))] p-4 space-y-3">
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
+    <div className="qa-message qa-message-assistant qa-questionnaire">
+      <div className="qa-message-layout">
+      <span className="qa-message-avatar qa-assistant-avatar"><Sparkles aria-hidden="true" /></span>
+      <div className="qa-message-content">
+      <div className="qa-assistant-heading"><span>The Invisible Healer</span></div>
+      <div className="qa-question-meta">
         <span>Question {step} / {total}</span>
         <span>{Math.round(progressValue * 100)}%</span>
       </div>
-      <div className="w-full h-2 rounded-full bg-muted/40 overflow-hidden">
-        <div className="h-full bg-accent" style={{ width: `${progressValue * 100}%`, transition: "width 0.3s ease" }} />
+      <div className="qa-question-progress" role="progressbar" aria-label="Interview progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressValue * 100)}>
+        <div style={{ width: `${progressValue * 100}%` }} />
       </div>
-      <div className="text-sm font-medium text-foreground">{question.text}</div>
+      <p className="qa-question-text">{question.text}</p>
 
       {question.type === "yes_no" && (
-        <div className="flex flex-wrap gap-3">
+        <div className="qa-answer-options">
           {["Yes", "No"].map((option) => (
             <Button
               key={option}
               type="button"
               variant="outline"
               size="sm"
+              className="qa-answer-chip"
               onClick={() => onAnswer(option)}
               disabled={disabled}
             >
@@ -65,13 +71,14 @@ const QuestionnaireCard = ({ data, onAnswer, disabled }: QuestionnaireCardProps)
       )}
 
       {question.type === "single_choice" && (
-        <div className="flex flex-wrap gap-3">
+        <div className="qa-answer-options">
           {(question.options ?? []).map((option) => (
             <Button
               key={option}
               type="button"
               variant="outline"
               size="sm"
+              className="qa-answer-chip"
               onClick={() => onAnswer(option)}
               disabled={disabled}
             >
@@ -82,8 +89,9 @@ const QuestionnaireCard = ({ data, onAnswer, disabled }: QuestionnaireCardProps)
       )}
 
       {(question.type === "text" || question.type === "number") && (
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="qa-question-input">
           <Input
+            aria-label={question.text}
             type={question.type === "number" ? "number" : "text"}
             min={question.min}
             max={question.max}
@@ -98,11 +106,13 @@ const QuestionnaireCard = ({ data, onAnswer, disabled }: QuestionnaireCardProps)
             }}
             disabled={disabled}
           />
-          <Button type="button" onClick={handleSend} disabled={disabled || !value.trim()}>
+          <Button className="qa-answer-chip" type="button" onClick={handleSend} disabled={disabled || !value.trim()}>
             Send
           </Button>
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 };

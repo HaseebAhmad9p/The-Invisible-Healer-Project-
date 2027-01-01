@@ -1,10 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import ChatSidebar, { type ChatSidebarContext } from "@/features/chat/components/ChatSidebar";
 import type { HistoryEntry } from "@/shared/types/api";
 import { cn } from "@/lib/utils";
+import { BookOpen, HeartPulse, History, MessageSquare, Settings, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
+import "@/features/chat/components/InterviewWorkspace.css";
 
 type SessionShellProps = {
   children: ReactNode;
+  variant?: "default" | "interview";
   title?: ReactNode;
   actions?: ReactNode;
   entries?: HistoryEntry[];
@@ -24,6 +28,7 @@ const SIDEBAR_COLLAPSED_STORAGE_KEY = "tih_sidebar_collapsed";
 
 const SessionShell = ({
   children,
+  variant = "default",
   title,
   actions,
   entries = [],
@@ -38,6 +43,9 @@ const SessionShell = ({
   historyError,
   onRetryHistory,
 }: SessionShellProps) => {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerToggleRef = useRef<HTMLButtonElement>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "1";
@@ -47,6 +55,49 @@ const SessionShell = ({
     if (typeof window === "undefined") return;
     window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, isSidebarCollapsed ? "1" : "0");
   }, [isSidebarCollapsed]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    drawerRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Collapse sidebar"]')?.focus();
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      drawerToggleRef.current?.focus();
+    };
+  }, [drawerOpen]);
+
+  if (variant === "interview") {
+    return <div className="qa-workspace">
+      <div className="qa-frame">
+        <nav className="qa-rail" aria-label="Chat navigation">
+          <Link to="/" className="qa-rail-brand" aria-label="The Invisible Healer home" title="Home"><Sparkles aria-hidden="true" /></Link>
+          <div className="qa-rail-links">
+            <button type="button" onClick={() => { onNewChat?.(); setDrawerOpen(false); }} aria-label="New chat" title="New chat"><MessageSquare aria-hidden="true" /></button>
+            <button ref={drawerToggleRef} type="button" onClick={() => setDrawerOpen(value => !value)} aria-label="Chat history and library" aria-expanded={drawerOpen} aria-controls="qa-history-drawer" title="Chat history"><History aria-hidden="true" /></button>
+            <Link to="/health-issues" aria-label="Health library" title="Health library"><BookOpen aria-hidden="true" /></Link>
+            <Link to="/symptoms" aria-label="Explore symptoms" title="Explore symptoms"><HeartPulse aria-hidden="true" /></Link>
+          </div>
+          <Link to="/settings" className="qa-rail-settings" aria-label="Settings" title="Settings"><Settings aria-hidden="true" /></Link>
+        </nav>
+        {drawerOpen && <>
+          <button type="button" className="qa-drawer-backdrop" aria-label="Close chat history" onClick={() => setDrawerOpen(false)} />
+          <div ref={drawerRef} id="qa-history-drawer" className="qa-drawer" role="region" aria-label="Chat history and library">
+            <ChatSidebar entries={entries} context={context}
+              onNewChat={() => { onNewChat?.(); setDrawerOpen(false); }}
+              onSelectSession={id => { onSelectSession?.(id); setDrawerOpen(false); }}
+              onRenameSession={onRenameSession} onDeleteSession={onDeleteSession}
+              onTogglePinSession={onTogglePinSession} activeSessionId={activeSessionId}
+              isCollapsed={false} onToggleCollapse={() => setDrawerOpen(false)}
+              historyLoading={historyLoading} historyError={historyError} onRetryHistory={onRetryHistory} />
+          </div>
+        </>}
+        <div className="qa-main">{children}</div>
+      </div>
+    </div>;
+  }
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-background">

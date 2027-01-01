@@ -8,13 +8,18 @@ type MessageBubbleProps = {
   showFollowupSuggestions?: boolean;
   onSuggestionClick?: (suggestion: string) => void;
   onActionClick?: (action: ChatAction) => void;
+  disabled?: boolean;
 };
 
 const escapeHtml = (value: string) =>
   value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const formatText = (value: string) => escapeHtml(value).replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
 
 const isSafeHref = (href: string) => {
   if (href.startsWith("/")) return true;
@@ -31,7 +36,7 @@ const renderAssistantMessage = (content: string) => {
 
   while ((match = tokenRegex.exec(content)) !== null) {
     const [fullMatch, imageAlt, imageUrl, linkLabel, linkUrl] = match;
-    html += escapeHtml(content.slice(lastIndex, match.index));
+    html += formatText(content.slice(lastIndex, match.index));
     if (imageUrl) {
       const safeImageUrl = isSafeHref(imageUrl) ? imageUrl : "";
       if (safeImageUrl) {
@@ -50,12 +55,12 @@ const renderAssistantMessage = (content: string) => {
     lastIndex = match.index + fullMatch.length;
   }
 
-  html += escapeHtml(content.slice(lastIndex));
+  html += formatText(content.slice(lastIndex));
   html = html.replace(/\n/g, "<br />");
   return html;
 };
 
-const MessageBubble = ({ message, showFollowupSuggestions = false, onSuggestionClick, onActionClick }: MessageBubbleProps) => {
+const MessageBubble = ({ message, showFollowupSuggestions = false, onSuggestionClick, onActionClick, disabled }: MessageBubbleProps) => {
   const isUser = message.role === "user";
   const assistantHtml = !isUser ? renderAssistantMessage(message.content) : "";
   const citations = !isUser ? message.citations ?? [] : [];
@@ -85,36 +90,33 @@ const MessageBubble = ({ message, showFollowupSuggestions = false, onSuggestionC
   };
 
   return (
-    <div className={`w-full flex ${isUser ? "justify-end" : "justify-start"} message-appear`}>
-      <div className={cn("flex items-end gap-3 max-w-[min(92%,760px)]", isUser ? "flex-row-reverse" : "")}>
+    <div className={`qa-message ${isUser ? "qa-message-user" : "qa-message-assistant"}`}>
+      <div className="qa-message-layout">
         <div
           className={cn(
-            "w-9 h-9 rounded-full flex items-center justify-center border border-[hsl(var(--border-subtle))] flex-shrink-0",
-            isUser ? "bg-[hsl(var(--surface-600))]" : "bg-[hsl(var(--surface-700))]",
+            "qa-message-avatar",
+            isUser ? "qa-user-avatar" : "qa-assistant-avatar",
           )}
         >
           {isUser ? <User className="w-4 h-4 text-[hsl(var(--text-secondary))]" /> : <Sparkles className="w-5 h-5 text-[hsl(var(--accent-200))]" />}
         </div>
         <div
           className={cn(
-            "chat-message px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-[var(--shadow-base)] border text-[hsl(var(--text-primary))] relative",
-            isUser
-              ? "bg-[hsl(var(--surface-600))] border-[hsl(var(--border-default))] rounded-br-md"
-              : "bg-[hsl(var(--surface-700))] border-[hsl(var(--border-subtle))] rounded-bl-md assistant-glow",
+            "qa-message-content",
           )}
         >
-          {!isUser && (
+          {!isUser && <div className="qa-assistant-heading"><span>The Invisible Healer</span>
             <button
               type="button"
               onClick={copyMessage}
-              className="absolute -top-3 -right-3 inline-flex h-7 w-7 items-center justify-center rounded-full border border-[hsl(var(--border-default))] bg-[hsl(var(--surface-800))] text-[hsl(var(--text-secondary))] hover:text-[hsl(var(--text-primary))]"
+              className="qa-copy-message"
               aria-label={copied ? "Copied" : "Copy assistant message"}
               title={copied ? "Copied" : "Copy"}
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
-          )}
-          {isUser ? message.content : <span dangerouslySetInnerHTML={{ __html: assistantHtml }} />}
+          </div>}
+          <div className="chat-message qa-message-body">{isUser ? message.content : <span dangerouslySetInnerHTML={{ __html: assistantHtml }} />}</div>
 
           {!isUser && citations.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2 border-t border-[hsl(var(--border-subtle))] pt-3">
@@ -132,13 +134,14 @@ const MessageBubble = ({ message, showFollowupSuggestions = false, onSuggestionC
           )}
 
           {!isUser && actions.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="qa-answer-options">
               {actions.map((action) => (
                 <button
                   key={action.id}
                   type="button"
+                  disabled={disabled}
                   onClick={() => onActionClick?.(action)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--accent-200))] px-3 py-1.5 text-xs font-medium text-[hsl(var(--text-inverse))] transition-colors hover:bg-[hsl(var(--accent-100))]"
+                  className="qa-answer-chip qa-action-chip"
                 >
                   {action.label}
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -148,13 +151,14 @@ const MessageBubble = ({ message, showFollowupSuggestions = false, onSuggestionC
           )}
 
           {!isUser && showFollowupSuggestions && (message.followupSuggestions?.length || 0) > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-[hsl(var(--border-subtle))] pt-3">
+            <div className="qa-answer-options">
               {message.followupSuggestions?.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
+                  disabled={disabled}
                   onClick={() => onSuggestionClick?.(suggestion)}
-                  className="inline-flex items-center rounded-full border border-[hsl(var(--border-default))] bg-[hsl(var(--surface-800))] px-3 py-1 text-xs text-[hsl(var(--text-secondary))] transition-colors hover:text-[hsl(var(--text-primary))]"
+                  className="qa-answer-chip"
                 >
                   {suggestion}
                 </button>
