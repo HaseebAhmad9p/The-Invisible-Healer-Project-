@@ -7,6 +7,15 @@
 
 ## Automatic scrolling and symptom follow-ups
 
+## GitHub test branch publication pending
+
+- User requested pushing the current project to `origin/test` on HaseebAhmad9p/The-Invisible-Healer-Project-.
+- Fetched origin; remote test and local main have unrelated histories. Prepared local `test` with a merge retaining the previous test history and the exact current main project snapshot. No force push used; local main is unchanged.
+- Local test is checked out. Untracked `Data/` and ignored credentials/runtime files are excluded.
+- Two `git push origin test` attempts failed with `Could not resolve host: github.com` from this session. Push is NOT complete. Run `git push origin test` from the project terminal to finish.
+
+## Verified interview implementation
+
 - User requested chat auto-scroll and LLM questions connected to symptoms.
 - New/updated turns and questions now follow the bottom through direct container scrolling and resize observation. Manual history reading remains possible; next new turn returns to latest.
 - Mixed condition/symptom reports keep the condition. Source-linked symptoms come early; confirmation triggers a named duration follow-up in an existing slot. Symptom-only interviews ask symptom detail early and add related checks only after a reported clinician diagnosis.
