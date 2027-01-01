@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import InputBar from "./InputBar";
 import MessageBubble from "./MessageBubble";
 import type { ChatAction, ChatMessage } from "@/shared/types/api";
@@ -69,12 +69,35 @@ const ChatWindow = ({
   const isNearBottomRef = useRef(true);
   const [showScrollButton, setShowScrollButton] = useState(false);
 
+  const transcriptRef = useRef<HTMLDivElement | null>(null);
+  const lastMessage = messages[messageCount - 1];
+
+  const followLatest = () => {
+    const container = chatScrollRef.current;
+    if (!container) return;
+    // Scroll the transcript itself, not the document or composer.
+    container.scrollTop = container.scrollHeight;
+  };
+
+  useLayoutEffect(() => {
+    isNearBottomRef.current = true;
+    setShowScrollButton(false);
+    const container = chatScrollRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [chatScrollRef, messageCount, lastMessage?.id, lastMessage?.content, started,
+    questionnaire?.question.qid, isSending, prescriptionPreview?.ready, isPrescriptionPreparing]);
+
   useEffect(() => {
-    if (messageCount === 0 && !showQuestionnaire) return;
-    if (isNearBottomRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "end" });
-    }
-  }, [messageCount, showQuestionnaire, questionnaire?.question.qid]);
+    const content = transcriptRef.current;
+    const container = chatScrollRef.current;
+    if (!content || !container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (isNearBottomRef.current) container.scrollTop = container.scrollHeight;
+    });
+    observer.observe(content);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [chatScrollRef, started]);
 
   const handleScroll = () => {
     const el = chatScrollRef.current;
@@ -86,7 +109,9 @@ const ChatWindow = ({
   };
 
   const scrollToBottom = () => {
-    bottomRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "end" });
+    isNearBottomRef.current = true;
+    setShowScrollButton(false);
+    followLatest();
   };
 
   return (
@@ -103,7 +128,7 @@ const ChatWindow = ({
             <p>Share a concern or ask a health question.<br />We'll take it one question at a time.</p>
           </div>
         ) : (
-          <div className="qa-transcript" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text">
+          <div ref={transcriptRef} className="qa-transcript" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text">
             {messages.map(message => (
               <MessageBubble key={message.id} message={message}
                 disabled={isSending}
