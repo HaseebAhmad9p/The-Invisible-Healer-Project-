@@ -44,6 +44,7 @@ class GuidedIntakeTests(unittest.TestCase):
                 self.assertEqual(state["options"],[])
                 self.assertEqual(len(state["responses"]),index)
                 question=state["questions"][index]
+                self.assertEqual(response.followup_suggestions, ["Yes", "No", "Not sure"] if question["type"] == "yes_no" else [])
                 response=handle_guided_intake(session,"no" if question["type"]=="yes_no" else "skip")
             self.assertEqual(state["status"],"completed")
             self.assertIn(f"completed all {total}",response.message)

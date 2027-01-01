@@ -121,7 +121,8 @@ def question_response(state, *, invalid=False):
     question = state["questions"][index]
     prefix = "Please answer Yes, No, or Not sure.\n\n" if invalid else ""
     options = "\n\nYes / No / Not sure" if question["type"] == "yes_no" else "\n\nYou can say 'skip' if you prefer."
-    return ChatNormalResponse(mode="normal",message=f"{prefix}**Question {index+1} of {len(state['questions'])}**\n\n{question['text']}{options}")
+    return ChatNormalResponse(mode="normal",message=f"{prefix}**Question {index+1} of {len(state['questions'])}**\n\n{question['text']}{options}",
+                              followup_suggestions=["Yes", "No", "Not sure"] if question["type"] == "yes_no" else [])
 
 
 def _working_copy_options(issue, confirmed_ids):
