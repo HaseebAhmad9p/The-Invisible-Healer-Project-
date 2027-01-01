@@ -26,9 +26,9 @@ const steps = [
 
 const faqs = [
   ["What is The Invisible Healer?", "A health guidance platform that combines guided interviews, educational AI answers and a source library to help you understand information and organise your concerns."],
-  ["How do I get started?", "Choose Get Started, sign in or create an account, and share a symptom, condition or educational question in the chat."],
+  ["How do I get started?", "Choose Get Started to open your chat directly. Share a symptom, condition or educational question. You can also sign in with an existing account."],
   ["How many questions will I answer?", "A guided symptom or condition interview contains 10–20 questions, presented one at a time. The questions depend on your concern and the available source material."],
-  ["Can I come back to my conversation?", "Yes. When you're signed in, your conversations and interview answers are saved so you can return and continue later."],
+  ["Can I come back to my conversation?", "Yes. Guest conversations are saved for this browser while your session remains active. Clearing cookies or using another browser starts a separate guest session. Use your existing account to return through sign-in."],
   ["Where does the information come from?", "The platform uses its supplied health documents and structured content library. AI answers include citations when available so you can review the source material."],
   ["Does it diagnose conditions or prescribe treatment?", "No. The Invisible Healer provides educational information and helps you collect relevant details. Discuss documented product or remedy options with a qualified healthcare professional before use."],
 ];

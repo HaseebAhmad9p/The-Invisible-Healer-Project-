@@ -48,6 +48,7 @@ class AuthUserResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
+    is_guest: bool = False
     email: str | None = None
     email_verified: bool = False
     name: str | None = None

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { authApi, type AuthUser } from "@/features/auth/api/authApi";
 
 type SignUpResult = {
@@ -15,6 +15,7 @@ type AuthContextType = {
   signInWithGoogle: () => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  startGuest: () => Promise<void>;
   resendEmailVerification: () => Promise<{ error: Error | null; message?: string; debugUrl?: string | null }>;
 };
 
@@ -34,6 +35,16 @@ const toError = (error: unknown, fallback: string) => {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const guestRequest = useRef<Promise<void> | null>(null);
+
+  const startGuest = useCallback(() => {
+    if (!guestRequest.current) {
+      guestRequest.current = authApi.startGuest()
+        .then(({ user: guest }) => { setUser(guest); })
+        .finally(() => { guestRequest.current = null; });
+    }
+    return guestRequest.current;
+  }, []);
 
   const refreshUser = useCallback(async () => {
     const response = await authApi.me();
@@ -125,9 +136,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithGoogle,
       signOut,
       refreshUser,
+      startGuest,
       resendEmailVerification,
     }),
-    [user, isLoading, refreshUser, resendEmailVerification],
+    [user, isLoading, refreshUser, startGuest, resendEmailVerification],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

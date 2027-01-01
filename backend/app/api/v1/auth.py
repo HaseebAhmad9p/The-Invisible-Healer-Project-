@@ -56,6 +56,7 @@ def _parse_datetime(value: str | datetime | None) -> datetime | None:
 def _to_auth_user(raw_user: dict) -> AuthUserResponse:
     return AuthUserResponse(
         id=str(raw_user.get("id")),
+        is_guest=bool(raw_user.get("is_guest")),
         email=raw_user.get("email"),
         email_verified=bool(raw_user.get("email_verified")),
         name=raw_user.get("name"),
@@ -249,6 +250,37 @@ def require_csrf(request: Request) -> None:
     header_token = (request.headers.get(settings.AUTH_CSRF_HEADER_NAME) or "").strip()
     if not cookie_token or not header_token or not hmac.compare_digest(cookie_token, header_token):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF validation failed.")
+
+
+@router.post("/guest", response_model=AuthResponse)
+@limiter.limit("10/minute")
+def start_local_guest(request: Request, response: Response, _: None = Depends(require_csrf)) -> AuthResponse:
+    settings = get_settings()
+    if not (settings.AUTH_LOCAL_GUEST_ENABLED and settings.APP_ENV.lower() == "development" and settings.DATABASE_BACKEND == "sqlite"):
+        raise HTTPException(status_code=404, detail="Guest entry is unavailable.")
+    origin = request.headers.get("origin")
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        raise HTTPException(status_code=403, detail="Guest entry requires a local app origin.")
+    if origin:
+        try:
+            parsed = urlparse(origin)
+            local_origin = parsed.scheme in {"http", "https"} and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        except ValueError:
+            local_origin = False
+        if not local_origin:
+            raise HTTPException(status_code=403, detail="Guest entry requires a local app origin.")
+    existing = get_optional_user_from_cookie(request)
+    if existing:
+        _ensure_csrf_cookie(request, response)
+        return AuthResponse(user=_to_auth_user(existing))
+    ip, user_agent = _auth_context(request)
+    try:
+        user, session = get_auth_service().create_local_guest(ip=ip, user_agent=user_agent)
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    _set_session_cookie(response, session.token, session.expires_at)
+    _set_csrf_cookie(response)
+    return AuthResponse(user=_to_auth_user(user))
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)

@@ -3,6 +3,7 @@ import { httpClient } from "@/api/httpClient";
 
 export type AuthUser = {
   id: string;
+  is_guest?: boolean;
   email: string | null;
   email_verified: boolean;
   name: string | null;
@@ -78,6 +79,7 @@ const resolveBackendBase = () => {
 };
 
 export const authApi = {
+  startGuest: () => httpClient.post<AuthResponse>("/auth/guest", {}),
   register: (payload: RegisterPayload) => httpClient.post<AuthResponse>("/auth/register", payload),
   login: (payload: LoginPayload) => httpClient.post<AuthResponse>("/auth/login", payload),
   me: () => httpClient.get<AuthResponse>("/auth/me"),

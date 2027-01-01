@@ -1,7 +1,7 @@
 import { useRoutes, type RouteObject } from "react-router-dom";
 import type { ReactNode } from "react";
 import Landing from "@/pages/Landing";
-import Chat from "@/pages/Chat";
+import ChatEntry from "@/pages/ChatEntry";
 import Login from "@/pages/Login";
 import Signup from "@/pages/Signup";
 import ForgotPassword from "@/pages/ForgotPassword";
@@ -33,6 +33,7 @@ const protect = (element: ReactNode) => <ProtectedRoute>{element}</ProtectedRout
 
 const publicRoutes: RouteObject[] = [
   { path: "/", element: <Landing /> },
+  { path: "/chat", element: <ChatEntry /> },
   { path: "/login", element: <Login /> },
   { path: "/signup", element: <Signup /> },
   { path: "/forgot-password", element: <ForgotPassword /> },
@@ -42,7 +43,6 @@ const publicRoutes: RouteObject[] = [
 ];
 
 const sessionRoutes: RouteObject[] = [
-  { path: "/chat", element: protect(<Chat />) },
   { path: "/health-issues", element: protect(<HealthIssues />) },
   { path: "/health-issues/:id", element: protect(<HealthIssueDetail />) },
   { path: "/symptoms", element: protect(<Symptoms />) },

@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     LLM_TEMPERATURE: float = 0.3
 
     # Auth Session Configuration
+    AUTH_LOCAL_GUEST_ENABLED: bool = True
     AUTH_SESSION_COOKIE_NAME: str = "tih_session"
     AUTH_SESSION_TTL_HOURS: int = 24 * 30
     AUTH_COOKIE_SECURE: bool = False

@@ -7,7 +7,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 const LoginForm = () => {
-  const { signInWithPassword, signInWithGoogle, isAuthenticated } = useAuth();
+  const { signInWithPassword, signInWithGoogle, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || "/chat";
@@ -17,7 +17,7 @@ const LoginForm = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (isAuthenticated) {
+  if (isAuthenticated && !user?.is_guest) {
     return <Navigate to={from} replace />;
   }
 

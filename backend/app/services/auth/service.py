@@ -115,6 +115,24 @@ class AuthService:
     def security_alert_fail_threshold(self) -> int:
         return max(3, int(self._settings.AUTH_SECURITY_ALERT_LOGIN_FAIL_THRESHOLD))
 
+    def create_local_guest(self, *, ip: str | None, user_agent: str | None) -> tuple[dict[str, Any], AuthSession]:
+        settings = self._settings
+        if not (settings.AUTH_LOCAL_GUEST_ENABLED and settings.APP_ENV.lower() == "development" and settings.DATABASE_BACKEND == "sqlite"):
+            raise AuthError("Guest entry is unavailable.", status_code=404)
+        user = self._execute(
+            self.client.table("app_users").insert({
+                "name": "Guest", "email": None, "email_verified": False,
+                "is_guest": True, "last_login_at": _utcnow().isoformat(),
+            }), context="guest_insert_user",
+        ).data[0]
+        try:
+            session = self._create_session(user["id"], ip=ip, user_agent=user_agent)
+        except Exception:
+            self._execute(self.client.table("app_users").delete().eq("id", user["id"]), context="guest_rollback_user")
+            raise
+        self._log_event(user_id=user["id"], event="GUEST_SESSION_CREATED", metadata={"provider": "local_guest"})
+        return user, session
+
     def register_password(self, email: str, password: str, name: str, *, ip: str | None, user_agent: str | None) -> tuple[dict[str, Any], AuthSession]:
         normalized_email = _normalize_email(email)
         if not normalized_email:
