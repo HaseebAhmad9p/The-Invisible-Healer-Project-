@@ -3,7 +3,15 @@
 - Date: 2027-01-01
 - Milestone: guided-condition-and-symptom-intake
 - Current phase: 15
-- Current plan: 15-03 complete; full-width landing and direct guest chat verified; restart dev backend to load guest endpoint
+- Current plan: 15-04 complete; live Q&A workspace matches screenshot's design language; restart dev backend for structured quick replies
+
+## Live Q&A workspace update
+
+- User supplied the landing preview screenshot and requested matching the real question/answer page.
+- Added chat-only dark framed workspace, compact icon rail, history/library drawer, minimal live header, open assistant messages, rectangular user messages/chips and bottom-pinned composer.
+- Preserved history actions, account/library routes, citations, message tools and recommendation overlays. Typed/numeric questions keep actual validation; Yes/No/Not sure answers now appear as real quick replies.
+- All 23 backend tests, production frontend build and changed-file lint passed. Component render checks covered chronology, disabled controls, accessible labels and escaped message HTML. Browser host is unavailable, so rendered pixels/live clicks remain unverified.
+- Restart `npm run dev` for backend quick replies. See `phases/15-guided-intake/15-04-SUMMARY.md`.
 
 ## Full-screen page and direct chat entry
 
