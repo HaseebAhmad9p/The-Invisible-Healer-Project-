@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     LLM_MODEL: str = "gpt-4o-mini"
     LLM_TEMPERATURE: float = 0.3
+    LLM_GUIDED_QUESTIONS_ENABLED: bool = True
 
     # Auth Session Configuration
     AUTH_LOCAL_GUEST_ENABLED: bool = True

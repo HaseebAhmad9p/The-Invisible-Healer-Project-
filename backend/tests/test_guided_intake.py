@@ -13,6 +13,66 @@ class GuidedIntakeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls): import_documents(DATA,get_supabase_client())
 
+    def test_combined_report_keeps_condition_and_prioritizes_mentioned_symptom(self):
+        session = {"answers": {}}
+        handle_guided_intake(session, "I have diabetes and constipation")
+        state = intake_state(session)
+        self.assertEqual(state["entity_table"], "health_issues")
+        self.assertEqual(state["entity_id"], "dis_diabetes_type_2")
+        self.assertEqual(state["questions"][1]["symptom_id"], "sym_constipation")
+        self.assertEqual(state["responses"], [])  # Mentioning a name prioritizes a check, not a confirmation.
+
+    def test_standalone_symptom_questions_arrive_before_medication_history(self):
+        session = {"answers": {}}
+        handle_guided_intake(session, "I have constipation")
+        questions = intake_state(session)["questions"]
+        ids = [q["id"] for q in questions]
+        self.assertLess(ids.index("duration"), ids.index("medicines"))
+        self.assertLess(ids.index("severity"), ids.index("medicines"))
+        self.assertTrue(all(q.get("context_symptom_id") == "sym_constipation" for q in questions if q["id"] in {"duration", "severity"}))
+
+    def test_existing_interview_reorders_only_after_its_current_answer_is_saved(self):
+        session = {"answers": {}}
+        handle_guided_intake(session, "I have diabetes")
+        state = intake_state(session)
+        # Simulate an owned, persisted interview from before symptom-first ordering.
+        state["questions"] = [q for q in state["questions"] if q["origin"] == "general_intake"] + [q for q in state["questions"] if q["origin"] != "general_intake"]
+        state.pop("question_order_version")
+        total = len(state["questions"])
+        handle_guided_intake(session, "42")
+        self.assertEqual(state["responses"][0]["question_id"], "age")
+        self.assertEqual(state["responses"][0]["value"], "42")
+        self.assertTrue(state["questions"][1].get("symptom_id"))
+        self.assertEqual(len(state["questions"]), total)
+
+    def test_confirmed_symptom_gets_a_named_duration_followup_without_extra_questions(self):
+        session = {"answers": {}}
+        handle_guided_intake(session, "I have diabetes and constipation")
+        state = intake_state(session)
+        total = len(state["questions"])
+        handle_guided_intake(session, "42")
+        response = handle_guided_intake(session, "yes")
+        current = state["questions"][len(state["responses"]) ]
+        self.assertEqual(current["id"], "duration")
+        self.assertEqual(current["context_symptom_id"], "sym_constipation")
+        self.assertIn("Constipation", response.message)
+        self.assertEqual(len(state["questions"]), total)
+        self.assertEqual(state["options"], [])
+
+    def test_symptom_track_adds_related_checks_only_after_reported_condition(self):
+        for answer in ("yes", "no", "not sure"):
+            session = {"answers": {}}
+            handle_guided_intake(session, "I have constipation")
+            state = intake_state(session)
+            total = len(state["questions"])
+            while not state["questions"][len(state["responses"])].get("health_issue_id"):
+                handle_guided_intake(session, "skip")
+            handle_guided_intake(session, answer)
+            related = [q for q in state["questions"] if q.get("symptom_id")]
+            self.assertEqual(bool(related), answer == "yes")
+            self.assertEqual(len(state["questions"]), total)
+            self.assertTrue(all("/symptoms/" in q["source_path"] for q in related))
+
     def test_personal_reports_and_bare_names_start_without_openai(self):
         for message,expected in [("I have diabetes","start_guided_health_issue_flow"),
                                  ("Diabetes Type 2","start_guided_health_issue_flow"),
@@ -86,7 +146,8 @@ class GuidedIntakeTests(unittest.TestCase):
         manager.save_session("intake-reload",session,user_id="test-owner")
         reloaded=SessionManager().get_session("intake-reload",user_id="test-owner")
         self.assertEqual(intake_state(reloaded)["responses"][0]["value"],"42")
-        response=handle_guided_intake(reloaded,"none")
+        current = intake_state(reloaded)["questions"][len(intake_state(reloaded)["responses"])]
+        response=handle_guided_intake(reloaded,"no" if current["type"] == "yes_no" else "none")
         self.assertIn("Question 3 of 20",response.message)
         handle_guided_intake(reloaded,"reset")
         self.assertIsNone(intake_state(reloaded))

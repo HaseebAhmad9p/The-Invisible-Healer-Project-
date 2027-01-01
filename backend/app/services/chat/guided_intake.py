@@ -11,6 +11,7 @@ import re
 from ...orchestrator import get_orchestrator
 from ...schemas.chat import ChatNormalResponse
 from .health_issue_service import get_health_issue_service
+from .intake_question_wording import question_text
 
 STATE_KEY = "__guided_intake_v1"
 YES = {"yes", "y", "true", "1", "i do", "yes i do"}
@@ -40,12 +41,14 @@ def reported_entity(message, *, explicit=False):
     for table, aliases in (("health_issues", "aliases"), ("symptoms", "synonyms")):
         for row in orch.get_dataset(table):
             names = [normalized(row.get("name")), *(normalized(a) for a in row.get(aliases) or [])]
+            if table == "health_issues" and normalized(row.get("name")).startswith("diabetes "):
+                names.append("diabetes")
             for name in names:
                 if not name: continue
                 if text == name or ((explicit or text.startswith(prefixes)) and f" {name} " in f" {text} "):
                     matches.append((len(name), table, row))
     if matches:
-        _,table,row = max(matches,key=lambda item:item[0])
+        _,table,row = max(matches,key=lambda item:(item[1] == "health_issues", item[0]))
         return table,row
     # Existing health issue resolver supports shorter supplied aliases such as
     # 'diabetes' for the single imported Type 2 record. Never use it to infer a
@@ -79,7 +82,7 @@ def _general_questions(name):
     ]
 
 
-def build_plan(table, entity):
+def build_plan(table, entity, reported_concern=""):
     general = _general_questions(entity["name"])
     checks = []
     if table == "health_issues":
@@ -90,8 +93,13 @@ def build_plan(table, entity):
                            "source_path":f"health_issues/{entity['id']}/questions/{question['id']}","source_file":sources.get(question["id"])})
         orch = get_orchestrator()
         symptoms = {r["id"]:r for r in orch.get_dataset("symptoms")}
-        links = sorted([r for r in orch.get_dataset("disease_symptoms") if r.get("disease_id") == entity["id"]],
-                       key=lambda r: symptoms.get(r.get("symptom_id"),{}).get("baseline_priority") or 999)
+        report = f" {normalized(reported_concern)} "
+        def relevance(link):
+            symptom = symptoms.get(link.get("symptom_id"), {})
+            names = [symptom.get("name", ""), *(symptom.get("synonyms") or [])]
+            mentioned = any(normalized(name) and f" {normalized(name)} " in report for name in names)
+            return (not mentioned, symptom.get("baseline_priority") or 999)
+        links = sorted([r for r in orch.get_dataset("disease_symptoms") if r.get("disease_id") == entity["id"]], key=relevance)
         for link in links[:max(0,14-len(checks))]:
             symptom = symptoms.get(link.get("symptom_id"))
             if not symptom: continue
@@ -109,20 +117,68 @@ def build_plan(table, entity):
                                "source_path":f"health_issues/{iid}/symptoms/{entity['id']}"})
     checks = checks[:14]
     count_general = max(6, 15-len(checks))
-    questions = [{"id":key,"text":text,"type":"free_text","origin":"general_intake"}
-                 for key,text in general[:count_general]] + checks
+    background = [{"id":key,"text":text,"type":"free_text","origin":"general_intake"}
+                  for key,text in general[:count_general]]
+    if table == "health_issues":
+        questions = background[:1] + checks + background[1:]
+    else:
+        focus_ids = {"duration", "frequency", "severity", "change", "triggers", "relief", "impact"}
+        focused = [q for q in background if q["id"] in focus_ids]
+        for question in focused:
+            question.update(context_symptom_id=entity["id"], origin="symptom_context", source_path=f"symptoms/{entity['id']}/intake")
+        questions = background[:1] + focused + checks + [q for q in background[1:] if q["id"] not in focus_ids]
     if not 10 <= len(questions) <= 20: raise ValueError("Intake question count must be 10–20")
     return {"version":1,"entity_table":table,"entity_id":entity["id"],"entity_name":entity["name"],
-            "questions":questions,"responses":[],"status":"asking","options":[]}
+            "questions":questions,"responses":[],"status":"asking","options":[],"reported_concern":reported_concern[:4000],
+            "question_order_version":2}
+
+
+def _upgrade_pending_order(state):
+    """Improve saved v1 interviews only after accepting their displayed answer."""
+    if state.get("question_order_version") == 2:
+        return
+    index = len(state["responses"])
+    pending = state["questions"][index:]
+    if state["entity_table"] == "health_issues":
+        focused = [q for q in pending if q.get("symptom_id") or q.get("origin") == "document_question"]
+    else:
+        focused = [q for q in pending if q["id"] in {"duration", "frequency", "severity", "change", "triggers", "relief", "impact"}]
+        for question in focused:
+            question.update(context_symptom_id=state["entity_id"], origin="symptom_context", source_path=f"symptoms/{state['entity_id']}/intake")
+    focused_ids = {q["id"] for q in focused}
+    state["questions"][index:] = focused + [q for q in pending if q["id"] not in focused_ids]
+    state["question_order_version"] = 2
 
 
 def question_response(state, *, invalid=False):
     index = len(state["responses"])
     question = state["questions"][index]
+    wording = question_text(state, question)
     prefix = "Please answer Yes, No, or Not sure.\n\n" if invalid else ""
     options = "\n\nYes / No / Not sure" if question["type"] == "yes_no" else "\n\nYou can say 'skip' if you prefer."
-    return ChatNormalResponse(mode="normal",message=f"{prefix}**Question {index+1} of {len(state['questions'])}**\n\n{question['text']}{options}",
+    return ChatNormalResponse(mode="normal",message=f"{prefix}**Question {index+1} of {len(state['questions'])}**\n\n{wording}{options}",
                               followup_suggestions=["Yes", "No", "Not sure"] if question["type"] == "yes_no" else [])
+
+
+def _connect_diagnosed_symptoms(state, issue_id):
+    """Use optional future slots for related checks only after reported diagnosis."""
+    orch = get_orchestrator()
+    next_index = len(state["responses"])
+    known = {q.get("symptom_id") for q in state["questions"]} | {state["entity_id"]}
+    related = []
+    for link in orch.get_dataset("disease_symptoms"):
+        if link.get("disease_id") != issue_id or link.get("symptom_id") in known:
+            continue
+        symptom = orch.get_by_id("symptoms", link.get("symptom_id"))
+        if symptom:
+            known.add(symptom["id"])
+            related.append({"id":"symptom_"+symptom["id"], "text":f"Are you currently experiencing {symptom['name']}?",
+                            "type":"yes_no", "symptom_id":symptom["id"], "origin":"document_relationship",
+                            "source_path":f"health_issues/{issue_id}/symptoms/{symptom['id']}"})
+    optional = {"diagnosis", "conditions", "other_symptoms"}
+    for index in range(next_index, len(state["questions"])):
+        if related and state["questions"][index]["id"] in optional:
+            state["questions"][index] = related.pop(0)
 
 
 def _working_copy_options(issue, confirmed_ids):
@@ -235,8 +291,24 @@ def handle_guided_intake(session, message, *, explicit=False):
                 except ValueError:
                     return ChatNormalResponse(mode="normal",message=f"Please enter a number from 0 to {maximum}, or say 'skip'.\n\n"+question_response(state).message)
             value = "unknown" if text in UNKNOWN else message[:4000]
-        state["responses"].append({"question_id":question["id"],"question":question["text"],"value":value,
-                                   "symptom_id":question.get("symptom_id"),"health_issue_id":question.get("health_issue_id"),"origin":question["origin"]})
+        state["responses"].append({"question_id":question["id"],"question":question.get("display_text") or question["text"],"value":value,
+                                   "symptom_id":question.get("symptom_id"),"context_symptom_id":question.get("context_symptom_id"),
+                                   "health_issue_id":question.get("health_issue_id"),"origin":question["origin"]})
+        _upgrade_pending_order(state)
+        if state["entity_table"] == "symptoms" and question.get("health_issue_id") and value == "yes":
+            _connect_diagnosed_symptoms(state, question["health_issue_id"])
+        # Reuse the existing duration slot to follow a confirmed symptom;
+        # do not grow the interview or treat free text as a diagnosis.
+        if question.get("symptom_id") and value == "yes":
+            next_index = len(state["responses"])
+            pending_duration = next((i for i in range(next_index, len(state["questions"])) if state["questions"][i]["id"] == "duration"), None)
+            symptom = get_orchestrator().get_by_id("symptoms", question["symptom_id"])
+            if pending_duration is not None and symptom:
+                followup = state["questions"].pop(pending_duration)
+                followup.update(text=f"How long have you been experiencing {symptom['name']}?",
+                                context_symptom_id=symptom["id"], origin="symptom_followup", source_path=question.get("source_path"))
+                followup.pop("display_text", None)
+                state["questions"].insert(next_index, followup)
         if len(state["responses"]) < len(state["questions"]): return question_response(state)
         state["options"] = documented_options(state)
         state["status"] = "completed"
@@ -245,7 +317,7 @@ def handle_guided_intake(session, message, *, explicit=False):
     entity = reported_entity(message,explicit=explicit)
     if entity is None: return None
     table,row = entity
-    state = build_plan(table,row)
+    state = build_plan(table,row,message)
     for key in ("health_issue_id","health_issue","symptom_id","symptom","derived_health_issue","derived_from_symptom_id"):
         session.pop(key,None)
     session["confirmed_symptoms"] = []
