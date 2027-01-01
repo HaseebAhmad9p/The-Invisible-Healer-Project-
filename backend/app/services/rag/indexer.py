@@ -126,8 +126,8 @@ def sync_rag_chunks(
         if (
             existing_row
             and existing_row.get("content_hash") == chunk.content_hash
-            and existing_row.get("embedding_model") == model
-            and existing_row.get("embedding_updated_at")
+            and (not embed or (existing_row.get("embedding_model") == model
+                               and existing_row.get("embedding_updated_at")))
         ):
             skipped += 1
             continue
@@ -154,6 +154,10 @@ def sync_rag_chunks(
         if embed:
             row["embedding"] = embeddings.get(chunk.source_path)
             row["embedding_updated_at"] = now if row["embedding"] else None
+        else:
+            # A changed document must never retain an embedding of its old text.
+            row["embedding"] = None
+            row["embedding_updated_at"] = None
         client.table("rag_chunks").upsert(row, on_conflict="source_path").execute()
         upserted += 1
 

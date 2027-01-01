@@ -112,3 +112,6 @@ temp/
 *.rar
 
 .codex-tmp/
+backend/local/
+*.sqlite3-wal
+*.sqlite3-shm

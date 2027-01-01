@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # Set these in backend/.env file
     SUPABASE_URL: str = ""
     SUPABASE_KEY: str = ""
+    DATABASE_BACKEND: str = "sqlite"
+    LOCAL_DATABASE_PATH: str = str(BACKEND_DIR / "local" / "healer.sqlite3")
+    LOCAL_UPLOADS_PATH: str = str(BACKEND_DIR / "local" / "uploads")
 
     # Application Environment
     APP_ENV: str = "development"

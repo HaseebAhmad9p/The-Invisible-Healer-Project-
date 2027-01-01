@@ -158,7 +158,7 @@ async def enforce_csrf_middleware(request: Request, call_next) -> Response:
 async def startup() -> None:
     """Initialize application on startup."""
     settings = get_settings()
-    logger.info("[STARTUP] Supabase URL configured: %s", "yes" if settings.SUPABASE_URL else "no")
+    logger.info("[STARTUP] Database backend: %s", settings.DATABASE_BACKEND)
 
     app_env = (settings.APP_ENV or "development").lower()
     require_db_env = os.getenv("REQUIRE_DB_ON_STARTUP")
@@ -172,7 +172,7 @@ async def startup() -> None:
         client = get_supabase_client()
         # Test connection by fetching categories count
         response = client.table("categories").select("id", count="exact").limit(1).execute()
-        logger.info(f"[STARTUP] Supabase connected. Categories count: {response.count or 0}")
+        logger.info(f"[STARTUP] Database connected. Categories count: {response.count or 0}")
         app.state.supabase_connected = True
     except Exception as e:
         logger.error(f"[STARTUP] Supabase connection failed: {e}")
@@ -188,8 +188,8 @@ async def startup() -> None:
 
     # Pre-warm LLM cache with all health issues and symptoms
     # Run in background so startup is not blocked.
-    if not app.state.supabase_connected:
-        logger.warning("[STARTUP] Skipping LLM cache pre-warm because Supabase is unavailable.")
+    if not app.state.supabase_connected or settings.DATABASE_BACKEND == "sqlite":
+        logger.info("[STARTUP] Skipping automatic LLM generation (local mode or database unavailable).")
         return
 
     try:
@@ -219,6 +219,20 @@ async def shutdown() -> None:
 async def health_check():
     """Basic health check endpoint."""
     return {"status": "ok"}
+
+
+@app.get("/local-files/{bucket}/{filename}", include_in_schema=False)
+def local_image(bucket: str, filename: str):
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+    from .core.local_files import image_path, IMAGE_TYPES
+    if get_settings().DATABASE_BACKEND != "sqlite": raise HTTPException(404)
+    try:
+        path = image_path(bucket, filename)
+    except ValueError:
+        raise HTTPException(404)
+    if not path.is_file(): raise HTTPException(404)
+    return FileResponse(path, media_type=IMAGE_TYPES[path.suffix])
 
 
 @app.get("/health/db")

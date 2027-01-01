@@ -95,6 +95,8 @@ class SupabaseStore:
 
     def _invalidate_cache(self, dataset_name: str) -> None:
         try:
+            from ..rag.retrieval import _local_chunks
+            _local_chunks.cache_clear()
             from ...orchestrator import get_orchestrator
 
             get_orchestrator().invalidate_dataset(dataset_name)
@@ -497,6 +499,10 @@ class SupabaseStore:
     ) -> str | None:
         """Upload a file to Supabase Storage and return the public URL."""
         try:
+            from ...core.config import get_settings
+            if get_settings().DATABASE_BACKEND == "sqlite":
+                from ...core.local_files import save_image
+                return save_image(bucket, path, file_data, content_type)
             # Upload the file
             self.client.storage.from_(bucket).upload(
                 path,
@@ -513,6 +519,11 @@ class SupabaseStore:
     def delete_file(self, bucket: str, path: str) -> bool:
         """Delete a file from Supabase Storage."""
         try:
+            from ...core.config import get_settings
+            if get_settings().DATABASE_BACKEND == "sqlite":
+                from ...core.local_files import image_path
+                image_path(bucket, path).unlink(missing_ok=True)
+                return True
             self.client.storage.from_(bucket).remove([path])
             return True
         except Exception as e:

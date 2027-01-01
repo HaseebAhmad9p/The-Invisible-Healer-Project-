@@ -18,6 +18,13 @@ def _clean_env_value(value: str) -> str:
 def get_supabase_client() -> Client:
     """Get cached Supabase client instance."""
     settings = get_settings()
+    if settings.DATABASE_BACKEND == "sqlite":
+        if settings.APP_ENV.lower() in {"production", "prod"}:
+            raise ValueError("SQLite mode is intended for local development only")
+        from .local_database import LocalClient
+        return LocalClient(settings.LOCAL_DATABASE_PATH)
+    if settings.DATABASE_BACKEND != "supabase":
+        raise ValueError("DATABASE_BACKEND must be sqlite or supabase")
     supabase_url = _clean_env_value(settings.SUPABASE_URL)
     supabase_key = _clean_env_value(settings.SUPABASE_KEY)
     if not supabase_url or not supabase_key:

@@ -158,6 +158,8 @@ def _local_score(query: str, chunk: RagChunk) -> float:
             matched += 1
             score += token_score
 
+    if not matched and not score:
+        return 0.0
     if matched == len(query_tokens):
         score += 4.0
     if chunk.chunk_type == "entity_content":
