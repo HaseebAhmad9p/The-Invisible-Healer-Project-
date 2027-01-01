@@ -58,6 +58,7 @@ const SessionShell = ({
 
   useEffect(() => {
     if (!drawerOpen) return;
+    const drawerToggle = drawerToggleRef.current;
     drawerRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Collapse sidebar"]')?.focus();
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === "Escape") setDrawerOpen(false);
@@ -65,7 +66,7 @@ const SessionShell = ({
     document.addEventListener("keydown", dismiss);
     return () => {
       document.removeEventListener("keydown", dismiss);
-      drawerToggleRef.current?.focus();
+      if (drawerToggle?.isConnected) drawerToggle.focus();
     };
   }, [drawerOpen]);
 
