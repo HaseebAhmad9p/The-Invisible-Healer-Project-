@@ -3,7 +3,16 @@
 - Date: 2027-01-01
 - Milestone: guided-condition-and-symptom-intake
 - Current phase: 15
-- Current plan: 15-05 code/verification complete; live backend confirmed stale; one-time user Terminal restart required
+- Current plan: 15-06 complete; automatic chat following and source-linked contextual symptom questions implemented and verified
+
+## Automatic scrolling and symptom follow-ups
+
+- User requested chat auto-scroll and LLM questions connected to symptoms.
+- New/updated turns and questions now follow the bottom through direct container scrolling and resize observation. Manual history reading remains possible; next new turn returns to latest.
+- Mixed condition/symptom reports keep the condition. Source-linked symptoms come early; confirmation triggers a named duration follow-up in an existing slot. Symptom-only interviews ask symptom detail early and add related checks only after a reported clinician diagnosis.
+- Added default-enabled OpenAI symptom-question wording with source/prior-answer context, session-local cache, output validation and template fallback. Exact document questions and clinical logic remain unchanged. Saved interviews upgrade only unanswered steps after accepting the currently displayed answer.
+- All 33 backend tests, frontend build and changed-file lint passed. Official OpenAI synthetic schema/prompt request returned HTTP 200 via curl. SDK access is blocked inside this session and exercised fallback; browser scrolling remains visually unverified.
+- Refresh frontend; current backend dev command auto-reloads code. See `phases/15-guided-intake/15-06-SUMMARY.md`.
 
 ## Confirmed Get Started runtime blocker
 
