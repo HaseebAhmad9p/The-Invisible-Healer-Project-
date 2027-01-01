@@ -7,9 +7,12 @@
     "dev": "concurrently -n \"backend,chatbot,admin\" -c \"yellow,cyan,magenta\" \"npm run backend\" \"npm run chatbot\" \"npm run admin\"",
     "chatbot": "npm run dev --prefix chatbot-frontend",
     "admin": "npm run dev --prefix admin-frontend",
-    "backend": "cd backend && python3 -m uvicorn app.main:app --reload --port 8000",
+    "backend": "cd backend && .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000",
     "build:chatbot": "npm run build --prefix chatbot-frontend",
-    "build:admin": "npm run build --prefix admin-frontend"
+    "build:admin": "npm run build --prefix admin-frontend",
+    "setup:local": "python3 tools/setup_local.py",
+    "import:local": "backend/.venv/bin/python backend/scripts/import_local_data.py",
+    "admin:create": "backend/.venv/bin/python backend/scripts/create_local_admin.py"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

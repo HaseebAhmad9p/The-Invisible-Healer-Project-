@@ -1,4 +1,4 @@
-import { adminClient } from "./adminClient";
+import { adminClient, csrfHeader } from "./adminClient";
 import { getAdminAuthorizationHeader } from "./adminAuth";
 import type {
   BlogPost,
@@ -146,7 +146,7 @@ export const adminApi = {
     const response = await fetch(`${resolveAdminUploadBase()}/admin/uploads/food-image`, {
       method: "POST",
       credentials: "include",
-      headers: await getAdminAuthorizationHeader(),
+      headers: { ...csrfHeader("POST"), ...(await getAdminAuthorizationHeader()) },
       body: formData,
     });
     if (!response.ok) {
@@ -188,7 +188,7 @@ export const adminApi = {
       {
         method: "POST",
         credentials: "include",
-        headers: await getAdminAuthorizationHeader(),
+        headers: { ...csrfHeader("POST"), ...(await getAdminAuthorizationHeader()) },
         body: formData,
       },
     );
@@ -230,7 +230,7 @@ export const adminApi = {
       {
         method: "POST",
         credentials: "include",
-        headers: await getAdminAuthorizationHeader(),
+        headers: { ...csrfHeader("POST"), ...(await getAdminAuthorizationHeader()) },
         body: formData,
       },
     );
@@ -274,7 +274,7 @@ export const adminApi = {
       {
         method: "POST",
         credentials: "include",
-        headers: await getAdminAuthorizationHeader(),
+        headers: { ...csrfHeader("POST"), ...(await getAdminAuthorizationHeader()) },
         body: formData,
       },
     );

@@ -54,3 +54,17 @@ router.include_router(blog_posts.router)
 router.include_router(videos.router)
 router.include_router(doctors.router)
 router.include_router(consultations.router)
+
+
+@router.get("/dashboard-data")
+def dashboard_data():
+    """Authenticated dashboard view; never exposes a generic database API."""
+    from ..services.storage.supabase_store import get_supabase_store
+    client = get_supabase_store().client
+    tables = ("health_issues", "symptoms", "products", "remedies", "foods", "red_flags", "categories", "food_categories")
+    result = {}
+    for table in tables:
+        count = client.table(table).select("id", count="exact", head=True).execute().count or 0
+        recent = client.table(table).select("id,name,updated_at,created_at").order("updated_at", desc=True).limit(4).execute().data
+        result[table] = {"count": count, "recent": recent}
+    return result

@@ -3,7 +3,7 @@ const normalizeLocalDevHost = (value: string) => {
     return value;
   }
   try {
-    const parsed = new URL(value);
+    const parsed = new URL(value, window.location.origin);
     const browserHost = window.location.hostname;
     const localHosts = new Set(["localhost", "127.0.0.1"]);
     if (localHosts.has(parsed.hostname) && localHosts.has(browserHost) && parsed.hostname !== browserHost) {

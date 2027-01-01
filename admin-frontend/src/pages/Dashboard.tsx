@@ -13,7 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { supabase } from "@/lib/supabase";
+import { adminClient } from "@/features/admin/api/adminClient";
 
 interface DashboardStats {
   healthIssues: number;
@@ -45,16 +45,13 @@ const RECENT_TABLES = [
   { table: "food_categories", label: "Food Category" },
 ] as const;
 
-// Helper: get exact count from a table quickly
-async function getTableCount(tableName: string): Promise<number> {
-  const { count, error } = await supabase.from(tableName).select("*", { count: "exact", head: true });
+type DashboardData = Record<string, {
+  count: number;
+  recent: Array<{ id: string; name: string; updated_at: string; created_at: string }>;
+}>;
 
-  if (error) {
-    console.error(`Failed to count "${tableName}":`, error.message);
-    return 0;
-  }
-
-  return count ?? 0;
+async function getTableCount(tableName: string, data: Promise<DashboardData>): Promise<number> {
+  return (await data)[tableName]?.count ?? 0;
 }
 
 function formatRelativeTime(value: string): string {
@@ -105,12 +102,10 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const dashboardData = adminClient.get<DashboardData>("/admin/dashboard-data");
     const fetchStats = async () => {
       try {
-        /**
-         * ✅ Put your REAL Supabase table names here.
-         * If your tables are named differently, change these strings.
-         */
+
         const TABLES = {
           healthIssues: "health_issues",
           symptoms: "symptoms",
@@ -132,14 +127,14 @@ export default function Dashboard() {
           categories,
           foodCategories,
         ] = await Promise.all([
-          getTableCount(TABLES.healthIssues),
-          getTableCount(TABLES.symptoms),
-          getTableCount(TABLES.products),
-          getTableCount(TABLES.remedies),
-          getTableCount(TABLES.foods),
-          getTableCount(TABLES.redFlags),
-          getTableCount(TABLES.categories),
-          getTableCount(TABLES.foodCategories),
+          getTableCount(TABLES.healthIssues, dashboardData),
+          getTableCount(TABLES.symptoms, dashboardData),
+          getTableCount(TABLES.products, dashboardData),
+          getTableCount(TABLES.remedies, dashboardData),
+          getTableCount(TABLES.foods, dashboardData),
+          getTableCount(TABLES.redFlags, dashboardData),
+          getTableCount(TABLES.categories, dashboardData),
+          getTableCount(TABLES.foodCategories, dashboardData),
         ]);
 
         setStats({
@@ -171,16 +166,7 @@ export default function Dashboard() {
       try {
         const recentData = await Promise.all(
           RECENT_TABLES.map(async ({ table, label }) => {
-            const { data, error } = await supabase
-              .from(table)
-              .select("id,name,updated_at,created_at")
-              .order("updated_at", { ascending: false })
-              .limit(4);
-
-            if (error) {
-              console.error(`Failed to fetch recent changes for ${table}:`, error.message);
-              return [];
-            }
+            const data = (await dashboardData)[table]?.recent ?? [];
 
             return (data ?? []).map((row) => {
               const updatedAt = row.updated_at ?? row.created_at ?? new Date().toISOString();

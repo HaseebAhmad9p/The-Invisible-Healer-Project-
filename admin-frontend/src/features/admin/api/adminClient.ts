@@ -29,7 +29,7 @@ const readCookie = (name: string): string | null => {
   return null;
 };
 
-const csrfHeader = (method: string): Record<string, string> => {
+export const csrfHeader = (method: string): Record<string, string> => {
   if (["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
     return {};
   }

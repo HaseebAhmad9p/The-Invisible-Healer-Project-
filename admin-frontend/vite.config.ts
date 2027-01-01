@@ -6,10 +6,12 @@ export default defineConfig(() => ({
   base: "/", // use absolute paths for BrowserRouter
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   server: {
-    host: "::",
+    host: "127.0.0.1",
     port: 8080,
     allowedHosts: [".lhr.life"], // allow localhost.run tunnel domains
     proxy: {
+      "/admin": { target: "http://127.0.0.1:8000", changeOrigin: true },
+      "/local-files": { target: "http://127.0.0.1:8000", changeOrigin: true },
       "/api/v1": {
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
