@@ -1,7 +1,7 @@
 # Project
 
 The Invisible Healer is a full-stack health guidance platform with:
-- `backend` (FastAPI + Supabase)
+- `backend` (FastAPI + local SQLite by default; optional Supabase)
 - `chatbot-frontend` (public user/chat/catalog app)
 - `admin-frontend` (content/admin management)
 
@@ -16,11 +16,13 @@ Core behavior already includes health issue triage, recommendation generation, a
 
 ## Current milestone objective
 
-Harden authenticated user experience around backend-owned identity:
-- keep email/password and Google sign-in under backend control
-- keep server-backed session cookies as source of auth truth
-- link user chat sessions to authenticated user IDs for safe persistence
-- expose owned chat history/session restore APIs for revisits
+Apply the user's latest guided interview behavior:
+- A reported disease or symptom starts 10–20 total questions, one at a time.
+- Use supplied source documents and both directions of the health-issue/symptom graph.
+- Persist answers locally; select documented options only after completion.
+- Distinguish source references from validated prescribing rules; no invented dose escalation from symptom counts.
+- Keep backend-owned identity, session cookies, chat ownership and admin allowlists.
+- OpenAI is optional for general AI answers, not required for deterministic intake collection.
 
 ## Completed milestone context
 

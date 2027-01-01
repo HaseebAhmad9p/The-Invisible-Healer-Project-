@@ -1,9 +1,19 @@
 # State
 
 - Date: 2027-01-01
-- Milestone: local-data-runtime
-- Current phase: 14
-- Current plan: 14-02 complete; admin configured and offline data verified; restart running dev server to load administrator allowlist
+- Milestone: guided-condition-and-symptom-intake
+- Current phase: 15
+- Current plan: 15-01 complete; restart running dev server to load new interview flow and imported source data
+
+## Latest guided interview change
+
+- User confirmed 10–20 questions total, one at a time, then documented options based on confirmed answers. Current instructions override historical behavior specifications.
+- Reports such as I have diabetes/anxiety/constipation start the new interview instead of general Q&A. Diabetes uses 20 questions; anxiety 17; a standalone symptom currently 15.
+- Interview state persists in answers JSON and resumes after restart/cache eviction. No preview before completion; unknown answers do not confirm symptoms.
+- Source matching follows condition/symptom relationships in both directions. Draft dosing is not converted into individualized prescription rules.
+- Added hypertension/anxiety documents discovered during execution: current seed is 76 documents, 3 health issues, 4 categories, 14 symptoms, 2 products, 14 links and 676 chunks.
+- API key is absent; intake works offline and general AI Q&A shows a clear configuration message.
+- Twenty tests and chatbot production build passed. See phases/15-guided-intake/15-01-SUMMARY.md.
 
 ## Latest dashboard verification
 

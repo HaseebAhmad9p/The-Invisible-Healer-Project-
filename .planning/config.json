@@ -1,9 +1,9 @@
 {
   "workflow": "gsd",
   "mode": "brownfield",
-  "milestone": "local-data-runtime",
-  "current_phase": 14,
-  "current_plan": "14-02-PLAN.md",
+  "milestone": "guided-condition-and-symptom-intake",
+  "current_phase": 15,
+  "current_plan": "15-01-PLAN.md",
   "security_guardrail_file": ".planning/SECURITY.md",
   "security_threat_source": "security threat skill.md"
 }

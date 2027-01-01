@@ -1,5 +1,12 @@
 # Roadmap
 
+## Milestone: Guided Condition and Symptom Intake
+
+### Phase 15 - User-directed one-question interview
+
+- [x] 15-01: 10–20 total questions, personal-report routing, persisted answers, current source import, relationship-based options and review gating.
+- Runtime action: restart the existing dev process to load the new backend. Clinical review is required before enabling personalized medicine/dose rules from draft sources.
+
 ## Milestone: Local Data Runtime
 
 ### Phase 14 - Supplied documents and local operation
