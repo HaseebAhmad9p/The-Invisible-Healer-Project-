@@ -5,6 +5,14 @@
 - Current phase: 15
 - Current plan: 15-01 complete; restart running dev server to load new interview flow and imported source data
 
+## Pending landing page design
+
+- User requested matching the Opsyra-copy Framer reference on the public starting page, with Invisible Healer copy and a Get Started CTA.
+- Reference: https://framer.com/projects/Opsyra-copy--36Ai3N3q3y1184paNCEU-fvvP1?node=augiA20Il
+- The private editor is inaccessible through available tools; browser host is unavailable and the Framer plugin tools are not exposed in this session. Requested a published preview URL.
+- Prepared source-aligned copy in `docs/landing-page-copy.md`. Visual implementation is pending reference access; existing landing page is unchanged.
+- Existing `/chat` route is authenticated; preserve its login return flow when wiring Get Started.
+
 ## OpenAI configuration update
 
 - Configured the backend OpenAI credential in the ignored local environment file; no secret recorded in tracked files.
