@@ -181,6 +181,48 @@ def build_import(root: Path):
            "red_flag_ids":[], "baseline_product_ids":[product_id] if baseline else [], "baseline_remedy_ids":[],
            "baseline_product_docs":[{"product_id":product_id, "ingredient_chunks":ingredients}] if baseline else [],
            "baseline_remedy_docs":[], "questions":[], "status":"published", **_content(general_docs)}, general_docs)
+    # Additional condition folders are imported as their own entities, never
+    # silently discarded by the original diabetes-specific mapping.
+    extra_groups = [(name,docs) for (kind,name),docs in groups.items() if kind == "health issues" and name != "Diabetes Type 2"]
+    if extra_groups:
+        record("categories", {"id":"cat_uncategorized","name":"Uncategorized", "description":"Imported health issues awaiting category selection.","status":"active"}, [])
+    for name,docs in extra_groups:
+        iid = "dis_"+slug(name)
+        questions, question_sources, option_refs = [], {}, {}
+        question_doc = next((d for d in docs if d["title"].lower() == "ai anxiety querstions"),None)
+        if question_doc:
+            for paragraph in question_doc["text"].split("\n\n"):
+                text = paragraph.strip()
+                if text.endswith("?") and len(text) < 500:
+                    qid = "q"+str(len(questions)+1)
+                    questions.append({"id":qid,"text":text,"type":"yes_no","order":len(questions)+1})
+                    question_sources[qid] = question_doc["source_file"]
+        content = _content(docs)
+        content["content_json"]["intake_question_sources"] = question_sources
+        # Preserve source mappings separately from prescriptions. Dose prose is
+        # retained in original documents, not elevated to a patient dose rule.
+        treatment = next((d for d in docs if d["title"].lower() == "ai anxiety querstions and treatment"),None)
+        if treatment:
+            blocks = treatment["text"].split("\n\n")
+            for index,block in enumerate(blocks[:-1]):
+                if not block.strip().endswith("?"): continue
+                product_line = blocks[index+1].strip()
+                if not product_line.startswith("Product:"): continue
+                matched = next((q for q in questions if normalized_question(q["text"]) == normalized_question(block)),None)
+                if not matched: continue
+                raw_name = product_line.removeprefix("Product:").strip()
+                label = raw_name.split("(",1)[0].strip()
+                if label:
+                    option_refs[matched["id"]] = [{"name":label,"source_file":treatment["source_file"],"dose":None,"review_required":True}]
+        content["content_json"]["documented_question_options"] = option_refs
+        aliases = ["anxiety", "stress"] if "anxiety" in name.lower() else ["high blood pressure", "high bp"] if name.lower() == "hypertension" else []
+        narrative = [d for d in docs if "integrated" in d["title"].lower()] or docs
+        record("health_issues", {"id":iid,"name":name,"category_id":"cat_uncategorized","overview":_overview(narrative),
+               "aliases":aliases,"red_flag_ids":[],"baseline_product_ids":[],"baseline_remedy_ids":[],
+               "baseline_product_docs":[],"baseline_remedy_docs":[],"questions":questions,"status":"published",**content},docs)
+        gaps.append(f"{name}: imported {len(docs)} documents and {len(questions)} source questions; category awaits selection and dosing rules require clinical review.")
+        if any("High Blood Pressure" in d["title"] and "Questions" in d["title"] for d in docs):
+            gaps.append("Hypertension question sheet includes reversed blood-pressure notation; numerical treatment branches were not activated.")
     gaps += ["Working copy has empty Questions sections; no questionnaires invented.",
              "Relationship weights use the schema default 0.5; no clinical scoring inferred.",
              "Category assignment uses supplied folder context; no additional medical categories invented.",
@@ -193,6 +235,10 @@ def build_import(root: Path):
         for row in tables[table]:
             if row["category_id"] not in ids["categories"]: raise ValueError("Category reference missing")
     return tables, {"documents":len(documents), "counts":{k:len(v) for k,v in tables.items()}, "sources":manifest, "gaps":gaps}
+
+
+def normalized_question(text):
+    return " ".join(str(text).lower().split())
 
 
 def import_documents(root: Path, client, *, dry_run=False, replace=False):
