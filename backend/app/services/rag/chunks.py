@@ -232,28 +232,21 @@ def _child_chunks_for_content(content: str) -> list[str]:
     if len(content) <= max_chars + overlap_chars:
         return []
 
-    units = _paragraphs_for_child_chunks(content)
+    # Advance from the actual cut position so boundary words and short tails
+    # are retained, even when a document contains one very long paragraph.
+    remaining = content.strip()
     chunks: list[str] = []
-    current = ""
-    previous_tail = ""
-    for unit in units:
-        candidate = f"{current}\n\n{unit}".strip() if current else unit
-        if len(candidate) <= max_chars:
-            current = candidate
-            continue
-        if len(current) >= min_chars:
-            chunks.append(current)
-            previous_tail = current[-overlap_chars:] if overlap_chars else ""
-        current = f"{previous_tail}\n\n{unit}".strip() if previous_tail else unit
-        if len(current) > max_chars:
-            while len(current) > max_chars:
-                chunks.append(current[:max_chars].rsplit(" ", 1)[0].strip() or current[:max_chars].strip())
-                tail_start = max(0, max_chars - overlap_chars)
-                current = current[tail_start:].strip()
-            previous_tail = current[-overlap_chars:] if overlap_chars else ""
-    if len(current) >= min_chars or not chunks:
-        chunks.append(current)
-    return [_clean_multiline_text(chunk) for chunk in chunks if _clean_text(chunk)]
+    while len(remaining) > max_chars:
+        cut = remaining.rfind("\n\n", min_chars, max_chars)
+        if cut < min_chars:
+            cut = remaining.rfind(" ", min_chars, max_chars)
+        if cut < min_chars:
+            cut = max_chars
+        chunks.append(_clean_multiline_text(remaining[:cut]))
+        remaining = remaining[max(1, cut - overlap_chars):].strip()
+    if remaining:
+        chunks.append(_clean_multiline_text(remaining))
+    return chunks
 
 
 def _entity_title(entity: dict, fallback: str) -> str:
@@ -353,6 +346,20 @@ def _index_entity_content(chunks: list[RagChunk], dataset_name: str, entity: dic
         return
     title = _entity_title(entity, entity_id)
     fallback_values = [entity.get(field) for field in fallback_fields]
+    imported = entity.get("content_json") or {}
+    documents = imported.get("documents") if isinstance(imported, dict) else None
+    if documents:
+        for doc in documents:
+            for index, section in enumerate(doc.get("sections") or [{"title": doc["title"], "text": doc["text"]}], 1):
+                _add_chunk(
+                    chunks,
+                    source_path=f"{dataset_name}/{entity_id}/documents/{_slugify(doc['source_file'])}/{index:03d}",
+                    source_type=dataset_name, source_id=entity_id, chunk_type="entity_content",
+                    title=f"{title}: {section['title']}", content=section["text"],
+                    metadata={"entity_name": title, "source_file": doc["source_file"], "document_sha256": doc["sha256"],
+                              "section": section["title"], "imported_source": True},
+                )
+        return
     content = _content_from_fields(entity.get("content_text"), entity.get("content_html"), entity.get("content_json"), *fallback_values)
     _add_chunk(
         chunks,
