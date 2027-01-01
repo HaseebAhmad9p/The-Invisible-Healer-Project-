@@ -3,7 +3,7 @@
   "mode": "brownfield",
   "milestone": "local-data-runtime",
   "current_phase": 14,
-  "current_plan": "14-01-PLAN.md",
+  "current_plan": "14-02-PLAN.md",
   "security_guardrail_file": ".planning/SECURITY.md",
   "security_threat_source": "security threat skill.md"
 }

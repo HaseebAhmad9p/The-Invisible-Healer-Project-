@@ -5,7 +5,8 @@
 ### Phase 14 - Supplied documents and local operation
 
 - [x] 14-01: SQLite persistence, local image storage, Word document/entity import, RAG chunking, backend admin dashboard, setup and verification.
-- Remaining runtime configuration: local OpenAI API key, optional semantic embeddings, administrator provisioning and Terminal launch (sandbox rejects local port binding).
+- [x] 14-02: Verify offline seed and configured admin access; show dashboard request failures instead of fake zero counts.
+- Remaining runtime configuration: local OpenAI API key, optional semantic embeddings, and restart the running dev process to load the administrator allowlist.
 
 ## Cross-cutting execution policy
 

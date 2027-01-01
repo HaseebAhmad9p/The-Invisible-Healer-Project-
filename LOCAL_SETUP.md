@@ -19,6 +19,8 @@ npm run dev
 
 Keep the process running. Public users can register through the chatbot; administrators are explicitly allowlisted. Existing cookie sessions, ownership checks, Argon2 passwords, CSRF and rate limiting remain in use. Google login is optional and requires separate Google credentials; email/password works locally.
 
+After creating or configuring an administrator, stop an already-running `npm run dev` with Ctrl+C and launch it again so the backend loads the updated allowlist. A successful sign-in followed by “Admin access denied for this user” can occur when the backend still has the earlier configuration. The seeded dashboard should show 1 health issue, 14 symptoms and 2 products; categories contains 3 records. Remedies, foods and red flags remain zero because those structured datasets were not supplied.
+
 ## Documents and retrieval
 
 The importer maps category folders to categories, symptom folders to symptoms, diabetes overviews and supplemental documents to the health issue, diabetes/symptom papers to relationship docs, and baseline ingredient papers to Blood Sugar Balance and its baseline ingredient chunks. The Relaxant paper maps to its product, symptom link and diabetes/symptom ingredient documentation. Original text, tables, headings, hyperlink destinations, file paths and SHA-256 hashes are preserved. HTML is escaped. It never loads sample SQL seeds, executes Word attachments, or fabricates missing questionnaire answers/dosages.

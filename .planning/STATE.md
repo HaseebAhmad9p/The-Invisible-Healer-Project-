@@ -3,7 +3,15 @@
 - Date: 2027-01-01
 - Milestone: local-data-runtime
 - Current phase: 14
-- Current plan: 14-01 complete; local OpenAI key/admin provisioning and unrestricted Terminal launch pending
+- Current plan: 14-02 complete; admin configured and offline data verified; restart running dev server to load administrator allowlist
+
+## Latest dashboard verification
+
+- The local administrator is configured; password login verified. Credentials remain outside tracked files.
+- Offline data remains 1 health issue, 14 symptoms, 2 products, 3 categories and 440 chunks; repeat import made no changes.
+- Running backend predates the admin allowlist and returns 403. Fresh backend verifies dashboard HTTP 200 with correct counts.
+- Replaced dashboard's misleading zero-count error fallback with the actual error and Retry action; frontend build passed.
+- User should restart their running npm dev process. See 14-02-SUMMARY.md.
 
 ## Latest local runtime change
 
