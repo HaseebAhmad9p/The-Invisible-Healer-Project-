@@ -8,6 +8,7 @@
 - [x] 15-02: Opsyra-inspired public landing page, Invisible Healer copy, Get Started chat entry and responsive navigation; build/lint/render verified, browser visual review pending.
 - [x] 15-03: Full-width/viewport landing and direct local guest chat entry; isolated cookie identities, account reuse, ownership/CSRF/admin checks and integration tests.
 - [x] 15-04: Match the live Q&A workspace to the supplied screenshot; compact rail/drawer, minimal messages/composer and real answer chips; build/lint/render/backend checks passed.
+- [x] 15-05 code: Diagnose stale backend missing guest endpoint; add development autoreload and actionable recovery. Live verification awaits user's one-time Terminal restart.
 - Runtime action: restart the existing dev process to load the new backend. Clinical review is required before enabling personalized medicine/dose rules from draft sources.
 
 ## Milestone: Local Data Runtime

@@ -3,7 +3,15 @@
 - Date: 2027-01-01
 - Milestone: guided-condition-and-symptom-intake
 - Current phase: 15
-- Current plan: 15-04 complete; live Q&A workspace matches screenshot's design language; restart dev backend for structured quick replies
+- Current plan: 15-05 code/verification complete; live backend confirmed stale; one-time user Terminal restart required
+
+## Confirmed Get Started runtime blocker
+
+- User screenshot shows guest-entry fallback. Live backend OpenAPI on port 8000 lacks `/api/v1/auth/guest`, and POST returns 404 `Not Found`.
+- Current disk configuration is correct: development, SQLite, guest enabled. Existing process predates the endpoint.
+- Added automatic app-code reload to the backend development script and an actionable stale-route error. Frontend build and targeted lint passed.
+- Sandbox denies starting a local listening socket, so the live backend was not stopped. User must Ctrl+C the running app, run `npm run dev`, then choose Try again. Do not claim live guest recovery until checked after restart.
+- See `phases/15-guided-intake/15-05-SUMMARY.md`.
 
 ## Live Q&A workspace update
 
