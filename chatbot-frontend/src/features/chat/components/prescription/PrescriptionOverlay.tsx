@@ -454,7 +454,7 @@ const PrescriptionOverlay = ({ open, onOpenChange, preview, onRestartAssessment 
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>
                 <DialogTitle className="text-3xl leading-tight text-[hsl(var(--text-primary))]">
-                  Prescription Recommendation
+                  {preview?.review_required ? "Documented Options for Review" : "Prescription Recommendation"}
                 </DialogTitle>
                 <DialogDescription className="text-sm text-[hsl(var(--text-secondary))]">
                   Disease overview, recommendations, and food guidance
@@ -465,7 +465,7 @@ const PrescriptionOverlay = ({ open, onOpenChange, preview, onRestartAssessment 
                   <RotateCcw className="h-4 w-4" />
                   Restart
                 </Button>
-                <Button type="button" size="sm" onClick={() => void printPdf()}>
+                <Button type="button" size="sm" onClick={() => void printPdf()} disabled={preview?.review_required}>
                   <FileDown className="h-4 w-4" />
                   Download PDF
                 </Button>
@@ -475,6 +475,9 @@ const PrescriptionOverlay = ({ open, onOpenChange, preview, onRestartAssessment 
           </DialogHeader>
 
           <div className="space-y-4 p-6">
+            {preview?.notice && (
+              <p role="note" className="rounded-xl border border-[hsl(var(--border-subtle))] p-4 text-sm text-[hsl(var(--text-primary))]">{preview.notice}</p>
+            )}
             <section className="rounded-xl border border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface-700))] p-4">
               <div className="flex items-center gap-2">
                 <Stethoscope className="h-5 w-5 text-[hsl(var(--accent-100))]" />

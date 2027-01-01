@@ -58,6 +58,7 @@ export type HealthIssuePrescriptionPreview = {
   flow: "health_issue";
   session_id: string;
   ready: boolean;
+  review_required?: boolean;
   condition_id?: string | null;
   condition_name?: string | null;
   condition_overview?: string | null;
@@ -82,6 +83,7 @@ export type SymptomPrescriptionPreview = {
   flow: "symptom";
   session_id: string;
   ready: boolean;
+  review_required?: boolean;
   symptom_id?: string | null;
   symptom_name?: string | null;
   symptom_overview?: string | null;

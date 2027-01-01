@@ -215,6 +215,8 @@ def _fallback_not_ready() -> RagAnswer:
 
 
 def answer_basic_question(user_message: str, chat_turns: list[ChatTurn]) -> RagAnswer:
+    if not get_settings().OPENAI_API_KEY.strip():
+        return RagAnswer(answer="AI answers are unavailable because the OpenAI connection is not configured. You can still start and complete the guided disease or symptom questionnaire.",retrieval_ready=False)
     standalone = build_history_aware_query(user_message, chat_turns)
     if not standalone:
         return RagAnswer(answer="Please ask a specific health, symptom, product, remedy, or food question.")

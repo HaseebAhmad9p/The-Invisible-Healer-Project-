@@ -41,6 +41,10 @@ class ChatIntent:
 
 
 def has_active_guided_flow(session: dict) -> bool:
+    from .guided_intake import intake_state
+    intake = intake_state(session)
+    if intake:
+        return intake.get("status") == "asking"
     return session.get("case") == 1 and str(session.get("case_1_track") or "") in GUIDED_TRACKS
 
 
@@ -150,6 +154,20 @@ def classify_chat_intent(
     chat_turns: list[ChatTurn],
     explicit_action: str | None = None,
 ) -> ChatIntent:
+    from .guided_intake import intake_state, normalized, reported_entity
+    text = normalized(user_message)
+    urgent_reports = ("i cannot breathe", "i can t breathe", "i have severe chest pain", "i have crushing chest pain",
+                      "i am having chest pain", "i am going to kill myself", "i want to kill myself", "i took an overdose")
+    if any(phrase in text for phrase in urgent_reports):
+        return ChatIntent(intent="emergency_or_red_flag",confidence=1.0,reason="urgent_personal_report")
+    intake = intake_state(session)
+    if intake and (intake.get("status") == "asking" or text in {"reset", "start over", "restart questionnaire"}):
+        return ChatIntent(intent="continue_existing_flow",confidence=1.0,reason="guided_intake_in_progress")
+    reported = reported_entity(user_message,explicit=explicit_action == "start_guided_care")
+    if reported:
+        table,entity = reported
+        return ChatIntent(intent="start_guided_health_issue_flow" if table == "health_issues" else "start_symptom_flow",
+                          confidence=1.0,entity_type=table,entity_name=entity["name"],should_start_flow=True,reason="reported_library_condition")
     if explicit_action == "start_guided_care":
         return ChatIntent(
             intent="start_guided_health_issue_flow",
@@ -186,9 +204,9 @@ def classify_chat_intent(
                         "Use continue_existing_flow when the session already has an active guided flow and the user is answering or continuing that flow. "
                         "Use post_recommendation_followup when the session state is awaiting_followup, recommendation_done, or completed and the user asks about the recommendation. "
                         "Use basic_qa for educational questions about health issues, symptoms, products, remedies, foods, ingredients, or relationships. "
-                        "Use start_guided_health_issue_flow only when the user clearly asks for assessment, treatment, cure, recommendations, a care plan, or says they want help managing a known condition. "
+                        "Use start_guided_health_issue_flow when the user personally reports a disease or condition, including 'I have diabetes', or asks for a care interview. "
                         "Use start_symptom_flow only when the user reports symptoms and wants help assessing what to do. "
-                        "A bare entity mention or 'what is X' must be basic_qa. "
+                        "A disease or symptom name by itself starts intake. Explicit educational questions such as 'what is X' are basic_qa. "
                         "Do not start product, remedy, or food flows; those are basic_qa. "
                         "Use emergency_or_red_flag if the message appears urgent, dangerous, suicidal, severe, sudden, or needs emergency medical attention. "
                         "Use clarify for pure greetings, vague messages, or when you need the user to choose general information versus guided care. "

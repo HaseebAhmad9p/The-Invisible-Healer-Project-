@@ -36,6 +36,7 @@ from ...services.chat.intent_router import (
 )
 from ...services.chat.recommendation.data_fetchers import get_symptom_foods
 from ...services.rag import answer_basic_question
+from ...services.chat.guided_intake import handle_guided_intake, intake_state
 
 router = APIRouter(tags=["chat"])
 logger = logging.getLogger(__name__)
@@ -643,6 +644,23 @@ def get_prescription_preview(
                 notice=notice,
             )
 
+    intake = intake_state(session)
+    if intake:
+        if intake.get("status") != "completed":
+            return _not_ready_response(track)
+        from ...services.chat.guided_intake import completion_response
+        summary = completion_response(intake).message
+        products = [PrescriptionPreviewProduct(
+            id=option.get("id") or f"source_reference_{index}",name=option["name"],dosage=None,
+            short_reason="Documented source option requiring clinician/pharmacist review.",
+            library_path=f"/products/{option['id']}" if option.get("id") else f"/health-issues/{intake['entity_id']}",
+        ) for index,option in enumerate(intake.get("options") or [])]
+        common = {"session_id":session_id,"ready":True,"review_required":True,"products":products,"recommendation_text":summary,
+                  "notice":"Educational source references only. No personalized medicine or dose has been prescribed."}
+        if track == "symptom":
+            return SymptomPrescriptionResponse(flow="symptom",symptom_id=intake["entity_id"],symptom_name=intake["entity_name"],**common)
+        return HealthIssuePrescriptionResponse(flow="health_issue",condition_id=intake["entity_id"],condition_name=intake["entity_name"],**common)
+
     if not assessment_ready:
         return _not_ready_response(track)
 
@@ -1162,7 +1180,17 @@ async def send_msg(
 
     try:
         if intent.intent == "emergency_or_red_flag":
+            interrupted = intake_state(session)
+            if interrupted:
+                interrupted["status"] = "stopped_safety"
+                session["state"] = "intake_stopped"
             response = _emergency_response()
+        elif intake_state(session) and intent.intent == "continue_existing_flow":
+            response = await run_blocking_io(handle_guided_intake, session, routed_message)
+        elif intent.intent in {"start_guided_health_issue_flow", "start_symptom_flow"}:
+            response = await run_blocking_io(handle_guided_intake, session, routed_message, explicit=payload.action == "start_guided_care")
+            if response is None:
+                response = ChatNormalResponse(mode="normal",message="Please name the disease or symptom you want to discuss so I can start the questionnaire.")
         elif intent.intent == "clarify":
             response = ChatNormalResponse(
                 mode="normal",

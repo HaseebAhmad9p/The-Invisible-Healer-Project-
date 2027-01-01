@@ -119,6 +119,7 @@ class HealthIssuePrescriptionResponse(BaseModel):
     flow: Literal["health_issue"] = "health_issue"
     session_id: str
     ready: bool = False
+    review_required: bool = False
     condition_id: Optional[str] = None
     condition_name: Optional[str] = None
     condition_overview: Optional[str] = None
@@ -144,6 +145,7 @@ class SymptomPrescriptionResponse(BaseModel):
     flow: Literal["symptom"] = "symptom"
     session_id: str
     ready: bool = False
+    review_required: bool = False
     symptom_id: Optional[str] = None
     symptom_name: Optional[str] = None
     symptom_overview: Optional[str] = None
