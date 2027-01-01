@@ -19,7 +19,17 @@ npm run dev
 
 Keep the process running. Public users can register through the chatbot; administrators are explicitly allowlisted. Existing cookie sessions, ownership checks, Argon2 passwords, CSRF and rate limiting remain in use. Google login is optional and requires separate Google credentials; email/password works locally.
 
-After creating or configuring an administrator, stop an already-running `npm run dev` with Ctrl+C and launch it again so the backend loads the updated allowlist. A successful sign-in followed by “Admin access denied for this user” can occur when the backend still has the earlier configuration. The seeded dashboard should show 1 health issue, 14 symptoms and 2 products; categories contains 3 records. Remedies, foods and red flags remain zero because those structured datasets were not supplied.
+After creating or configuring an administrator, stop an already-running `npm run dev` with Ctrl+C and launch it again so the backend loads the updated allowlist. A successful sign-in followed by “Admin access denied for this user” can occur when the backend still has the earlier configuration. The current seed has 3 health issues, 14 symptoms and 2 products; categories contains 4 records. New condition folders without supplied category assignments are placed in Uncategorized for admin review. Remedies, foods and red flags remain zero because those structured datasets were not supplied.
+
+## Current chat flow
+
+The user's current instructions take precedence over older project specifications. A personal report such as “I have diabetes”, “I have anxiety”, or “I have constipation” starts a single interview of 10–20 total questions. Questions appear one at a time, with progress saved in the existing session answers JSON. Diabetes uses 20 questions, anxiety 17, and a standalone symptom or hypertension currently uses 15. Say `reset` or `restart questionnaire` to start over.
+
+The supplied graph drives condition/symptom checks. The standalone-symptom flow asks about linked diagnoses instead of inferring a disease from a symptom. Anxiety's dedicated question document supplies 11 literal questions. General history prompts collect age, medicines, allergies, relevant pregnancy/breastfeeding information and symptom background; these are authored intake prompts, not claimed to be questions from blank Word sections. The history fields follow standard [NHS appointment preparation](https://www.nhs.uk/nhs-services/hospitals/going-into-hospital/outpatients-and-day-patients/) and [NICE medicine review information](https://www.nice.org.uk/guidance/ng5/resources/the-safe-and-effective-use-of-medicines-medicines-optimisation-pdf-8782666693).
+
+Only after all questions are answered does the app display documented options matched to confirmed relationships. Unknown/negative answers are not confirmed symptoms. Original source references remain available. The supplied working copy has symptom-specific lists, but it does not define a validated “two symptoms versus three symptoms” dosing matrix. Draft capsule counts, missing product strengths and reversed BP notation are not converted into individualized prescriptions or automatic dose escalation. The result is explicitly marked for clinician/pharmacist review; prescription-template PDF export is disabled for these unreviewed references.
+
+The questionnaire and source-option lookup work offline without an OpenAI key. Explicit educational questions such as “What is diabetes?” still use OpenAI; without a configured key they show a configuration message instead of a misleading temporary-generation error.
 
 ## Documents and retrieval
 
@@ -33,7 +43,7 @@ npm run import:local -- --embed
 
 This sends document text to OpenAI's embedding API and incurs API usage. Embeddings persist in SQLite and unchanged chunks are skipped. Query-time hybrid retrieval combines local cosine similarity with lexical ranking; answer generation uses OpenAI. Import and lexical search need no key; AI chat does.
 
-The full source manifest and missing-data report are in `backend/local/import-report.json`. Reimport with `npm run import:local`; unchanged records are skipped. If source files or imported fields were edited, review a dry run and use `--replace-imported` explicitly to overwrite those fields. It does not delete unrelated tables, accounts or chats. Restart the backend after importing to refresh in-memory retrieval caches.
+The full source manifest and missing-data report are in `backend/local/import-report.json`. The latest import covers 76 documents and 676 parent/child chunks, including the new hypertension and anxiety folders; temporary Word lock files are skipped. Reimport with `npm run import:local`; unchanged records are skipped. If source files or imported fields were edited, review a dry run and use `--replace-imported` explicitly to overwrite those fields. It does not delete unrelated tables, accounts or chats. Restart the backend after importing to refresh in-memory retrieval caches.
 
 Missing data stays empty: questionnaires, ingredient amounts, verified dosages, doctors, product imagery, food catalog records and red-flag rules. The working copy's unverified recommendation text remains source material, not verified prescription data. Relationship weights use the original database default; they are not clinically calibrated.
 

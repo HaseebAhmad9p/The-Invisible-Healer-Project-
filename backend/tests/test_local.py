@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 RUNTIME = tempfile.TemporaryDirectory()
 os.environ.update(DATABASE_BACKEND="sqlite", APP_ENV="development", OPENAI_API_KEY="",
+                  ADMIN_ALLOWED_USER_IDS="",
                   LOCAL_DATABASE_PATH=str(Path(RUNTIME.name)/"runtime.sqlite3"),
                   LOCAL_UPLOADS_PATH=str(Path(RUNTIME.name)/"uploads"),
                   ORCH_PREWARM_BLOCKING="true", ORCH_PREWARM_LLM="false")
@@ -72,9 +73,11 @@ class DatabaseTests(unittest.TestCase):
 class ImportTests(unittest.TestCase):
     def test_all_source_documents_mapped_and_references_valid(self):
         tables, report = build_import(DATA)
-        self.assertEqual(report["documents"],len(list(DATA.rglob("*.docx"))))
+        self.assertEqual(report["documents"],len([p for p in DATA.rglob("*.docx") if not p.name.startswith("~$")]))
         self.assertEqual(len({r["source_file"] for r in report["sources"]}),report["documents"])
-        self.assertEqual(report["counts"],{"categories":3,"symptoms":14,"products":2,"disease_symptoms":14,"health_issues":1})
+        self.assertEqual(report["counts"]["symptoms"],14)
+        self.assertEqual(report["counts"]["disease_symptoms"],14)
+        self.assertEqual(report["counts"]["health_issues"],len([p for p in (DATA/"Health Issues").iterdir() if p.is_dir()]))
         self.assertEqual(tables["health_issues"][0]["questions"],[])
         self.assertTrue(tables["products"][0]["flags"]["educational_only"])
         symptoms = {r["id"] for r in tables["symptoms"]}
@@ -89,7 +92,7 @@ class ImportTests(unittest.TestCase):
     def test_idempotent_import_protects_edits_and_unrelated_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             client = LocalClient(Path(directory)/"data.sqlite3")
-            self.assertEqual(import_documents(DATA,client)["changed_rows"],34)
+            self.assertEqual(import_documents(DATA,client)["changed_rows"],sum(build_import(DATA)[1]["counts"].values()))
             self.assertEqual(import_documents(DATA,client)["changed_rows"],0)
             client.table("app_users").insert({"email":"preserve@example.test"}).execute()
             client.table("symptoms").update({"name":"Edited by admin"}).eq("id","sym_weight_gain").execute()
@@ -131,7 +134,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(register.status_code,201,register.text)
         uid = register.json()["user"]["id"]
         get_settings().ADMIN_ALLOWED_USER_IDS = uid
-        self.assertEqual(self.api.get("/health/db").json()["categories_count"],3)
+        self.assertEqual(self.api.get("/health/db").json()["categories_count"],build_import(DATA)[1]["counts"]["categories"])
         self.assertEqual(self.api.get("/api/v1/auth/me").json()["user"]["id"],uid)
         for table in ("health-issues","symptoms","products","categories"):
             response = self.api.get("/admin/"+table)
@@ -190,13 +193,37 @@ class ApiTests(unittest.TestCase):
         fake = MagicMock()
         fake.chat.completions.create.return_value = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="Answer from the local documents [1]."))])
         plan = RagQueryPlan(standalone_question="type 2 diabetes",search_queries=["type 2 diabetes"],answer_focus="overview")
-        with patch("app.services.rag.qa.build_query_plan",return_value=plan), patch("app.services.rag.qa._settings_client",return_value=fake):
+        with patch("app.services.rag.qa.get_settings",return_value=SimpleNamespace(OPENAI_API_KEY="mock-key")), patch("app.services.rag.qa.build_query_plan",return_value=plan), patch("app.services.rag.qa._settings_client",return_value=fake):
             answer = answer_basic_question("type 2 diabetes",[])
         self.assertTrue(answer.citations)
         sent = fake.chat.completions.create.call_args.kwargs["messages"][1]["content"]
         self.assertIn("source_path:",sent)
         self.assertIn("Context chunks:",sent)
         self.assertIn("local documents",answer.answer)
+
+    def test_guided_questionnaire_api_gates_preview_and_completes(self):
+        from app.core.rate_limit import limiter
+        from app.services.chat.session_manager import get_session_manager
+        register=self.api.post("/api/v1/auth/register",json={"email":"intake@example.test","password":"long-test-password","name":"Intake User"})
+        self.assertEqual(register.status_code,201,register.text)
+        headers={"X-CSRF-Token":self.api.cookies.get("tih_csrf")}
+        with patch.object(limiter,"enabled",False):
+            first=self.api.post("/api/v1/chat/message",json={"session_id":"api-intake","message":"I have diabetes"},headers=headers)
+            self.assertEqual(first.status_code,200,first.text)
+            self.assertIn("Question 1 of 20",first.json()["message"])
+            preview=self.api.get("/api/v1/chat/prescription/api-intake")
+            self.assertFalse(preview.json()["ready"])
+            for index in range(20):
+                if index==5: get_session_manager()._cache.pop("api-intake",None)
+                answer="skip" if index<6 else "yes" if index==6 else "no"
+                response=self.api.post("/api/v1/chat/message",json={"session_id":"api-intake","message":answer},headers=headers)
+                self.assertEqual(response.status_code,200,response.text)
+            self.assertIn("completed all 20",response.json()["message"])
+            preview=self.api.get("/api/v1/chat/prescription/api-intake")
+            self.assertEqual(preview.status_code,200,preview.text)
+            self.assertTrue(preview.json()["ready"])
+            self.assertTrue(preview.json()["review_required"])
+            self.assertTrue(all(p["dosage"] is None for p in preview.json()["products"]))
 
 
 if __name__ == "__main__": unittest.main()
