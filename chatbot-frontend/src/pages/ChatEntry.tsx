@@ -14,10 +14,15 @@ export default function ChatEntry() {
     if (isLoading || isAuthenticated) return;
     let active = true;
     setError(null);
-    startGuest().catch((failure: { status?: number }) => {
-      if (active) setError(failure?.status === 404
-        ? "Direct chat entry isn't available here. You can sign in to continue."
-        : "We couldn't open your chat. Please try again in a moment.");
+    startGuest().catch((failure: { status?: number; message?: string }) => {
+      if (!active) return;
+      if (failure?.status === 404 && failure.message === "Not Found") {
+        setError("The app needs a server restart to load the latest update. In the terminal running the app, press Ctrl+C, run npm run dev, then choose Try again.");
+      } else {
+        setError(failure?.status === 404
+          ? "Direct chat entry isn't available here. You can sign in to continue."
+          : "We couldn't open your chat. Please try again in a moment.");
+      }
     });
     return () => { active = false; };
   }, [isLoading, isAuthenticated, startGuest, attempt]);

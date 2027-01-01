@@ -23,6 +23,8 @@ On the home page, **Get Started** opens chat directly. In the default developmen
 
 After updating to this version, restart `npm run dev` once so the backend loads the new guest entry endpoint. The landing page now spans the browser width and its hero fills at least the available initial viewport height.
 
+If Get Started reports that direct chat entry is unavailable, stop the existing app process with **Ctrl+C** in its terminal and run **`npm run dev`** again from the project root. A backend started before the guest endpoint was added returns `404 Not Found` even though the current files and settings are correct. The development command now watches `backend/app` and reloads Python changes automatically; an already-running older command needs this one-time restart. Environment-file changes still require a manual restart.
+
 After creating or configuring an administrator, stop an already-running `npm run dev` with Ctrl+C and launch it again so the backend loads the updated allowlist. A successful sign-in followed by “Admin access denied for this user” can occur when the backend still has the earlier configuration. The current seed has 3 health issues, 14 symptoms and 2 products; categories contains 4 records. New condition folders without supplied category assignments are placed in Uncategorized for admin review. Remedies, foods and red flags remain zero because those structured datasets were not supplied.
 
 ## Current chat flow
