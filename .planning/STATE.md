@@ -5,6 +5,12 @@
 - Current phase: 15
 - Current plan: 15-01 complete; restart running dev server to load new interview flow and imported source data
 
+## OpenAI configuration update
+
+- Configured the backend OpenAI credential in the ignored local environment file; no secret recorded in tracked files.
+- Official OpenAI model-list authentication and a minimal chat completion both returned HTTP 200; configured model is available.
+- Python SDK network verification was blocked by this session's network sandbox, so API verification used curl. Restart the running backend to load the new environment setting.
+
 ## Latest guided interview change
 
 - User confirmed 10–20 questions total, one at a time, then documented options based on confirmed answers. Current instructions override historical behavior specifications.
