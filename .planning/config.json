@@ -3,7 +3,7 @@
   "mode": "brownfield",
   "milestone": "guided-condition-and-symptom-intake",
   "current_phase": 15,
-  "current_plan": "15-01-PLAN.md",
+  "current_plan": "15-02-PLAN.md",
   "security_guardrail_file": ".planning/SECURITY.md",
   "security_threat_source": "security threat skill.md"
 }

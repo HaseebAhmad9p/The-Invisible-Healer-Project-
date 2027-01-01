@@ -1,8 +1,10 @@
 # The Invisible Healer — landing page copy
 
-Implementation status: copy prepared; visual implementation awaits access to the user's Framer reference. Section order and text length can be adapted to the reference after inspection.
+Implementation status: implemented in `chatbot-frontend/src/pages/Landing.tsx` with scoped `Landing.css`. Copy was shortened and adapted to the inspected Opsyra marketplace reference. The implemented hero is “Turn health questions into clearer understanding.”
 
 Reference: https://framer.com/projects/Opsyra-copy--36Ai3N3q3y1184paNCEU-fvvP1?node=augiA20Il
+
+Accessible design reference: https://www.framer.com/marketplace/templates/opsyra/ (four marketplace screenshots inspected). Public demo linked by the listing: https://opsayra.framer.website/.
 
 ## Navigation
 

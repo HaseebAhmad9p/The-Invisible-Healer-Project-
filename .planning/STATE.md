@@ -3,15 +3,16 @@
 - Date: 2027-01-01
 - Milestone: guided-condition-and-symptom-intake
 - Current phase: 15
-- Current plan: 15-01 complete; restart running dev server to load new interview flow and imported source data
+- Current plan: 15-02 complete; Opsyra-inspired landing page implemented and build/lint/render verified; browser visual review remains pending
 
-## Pending landing page design
+## Completed landing page design
 
 - User requested matching the Opsyra-copy Framer reference on the public starting page, with Invisible Healer copy and a Get Started CTA.
 - Reference: https://framer.com/projects/Opsyra-copy--36Ai3N3q3y1184paNCEU-fvvP1?node=augiA20Il
-- The private editor is inaccessible through available tools; browser host is unavailable and the Framer plugin tools are not exposed in this session. Requested a published preview URL.
-- Prepared source-aligned copy in `docs/landing-page-copy.md`. Visual implementation is pending reference access; existing landing page is unchanged.
-- Existing `/chat` route is authenticated; preserve its login return flow when wiring Get Started.
+- User supplied https://www.framer.com/marketplace/templates/opsyra/; inspected its four marketplace screenshots and implemented the design language in `Landing.tsx` and scoped `Landing.css`.
+- Dark framed layout, gradient CTAs, local SVG horizon, numbered sections, example interview, workflow panels, FAQ, responsive menu and Invisible Healer copy are complete. Get Started uses the existing protected `/chat` login return flow.
+- Production build, targeted lint and component render assertions passed. Browser host unavailable; visual/click checks remain unverified. Full type-check finds existing PrescriptionPreview union errors in unchanged chat/prescription files.
+- See `phases/15-guided-intake/15-02-SUMMARY.md` and `docs/landing-page-copy.md`.
 
 ## OpenAI configuration update
 
