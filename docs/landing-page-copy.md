@@ -10,7 +10,7 @@ Accessible design reference: https://www.framer.com/marketplace/templates/opsyra
 
 The Invisible Healer · About · How it works · Features · FAQs · Log in · Get Started
 
-Primary CTA destination: `/chat`. Preserve the existing authentication flow for visitors who are not signed in. Logged-in visitors continue directly to chat. Section navigation stays on the landing page.
+Primary CTA destination: `/chat`. The current local runtime automatically starts a server-owned guest session for signed-out visitors. Existing signed-in users continue with their own account. Section navigation stays on the landing page. The landing layout is full width with a hero at least as tall as the available initial viewport.
 
 ## Hero
 
@@ -69,7 +69,7 @@ It is a health guidance platform that combines guided interviews, educational AI
 
 **How do I begin?**
 
-Choose Get Started, sign in or create your account, and share a symptom, condition or educational question in the chat.
+Choose Get Started to open your chat directly, then share a symptom, condition or educational question. You can also sign in with an existing account.
 
 **How many questions will I answer?**
 
@@ -77,7 +77,7 @@ A guided symptom or condition interview contains 10–20 questions, presented on
 
 **Can I come back later?**
 
-Yes. Signed-in users can return to saved conversations and resume their guided interviews.
+Guest conversations are available in the same browser while the session remains active. Clearing cookies, signing out or session expiry loses access to guest history. Account users can return through sign-in; guest history is not merged into an account.
 
 **Where does the information come from?**
 
@@ -109,7 +109,7 @@ Copyright: use the current year at render time.
 
 - Inspect the Framer reference before choosing layout, typography, colours, imagery or animation.
 - Keep the key and all API requests server-side; this page requires no new backend integration.
-- Preserve protected chat routes, session ownership and the existing login return path.
+- Preserve server-owned chat identity and ownership; use automatic local guest entry for the chat page and retain account sign-in and protected account routes.
 - Use semantic headings, visible keyboard focus, accessible navigation, responsive layouts and reduced-motion support.
 - Do not add invented testimonials, user counts, clinical endorsements, treatment outcomes or privacy certifications.
 - Validate the production frontend build and check desktop/mobile layouts and CTA navigation once the design is implemented.

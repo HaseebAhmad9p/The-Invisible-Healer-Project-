@@ -19,6 +19,10 @@ npm run dev
 
 Keep the process running. Public users can register through the chatbot; administrators are explicitly allowlisted. Existing cookie sessions, ownership checks, Argon2 passwords, CSRF and rate limiting remain in use. Google login is optional and requires separate Google credentials; email/password works locally.
 
+On the home page, **Get Started** opens chat directly. In the default development + SQLite runtime, the app creates a separate guest session for a browser that is not already signed in. An existing account session is reused. Guest conversations stay associated with that browser's session cookie; clearing cookies, signing out or session expiry loses access to that guest history. Guests can use `/login` to sign in to an existing account, but guest history is not merged into that account. Administrator login remains separate. Set `AUTH_LOCAL_GUEST_ENABLED=false` to disable guest entry; it is always unavailable outside development SQLite mode.
+
+After updating to this version, restart `npm run dev` once so the backend loads the new guest entry endpoint. The landing page now spans the browser width and its hero fills at least the available initial viewport height.
+
 After creating or configuring an administrator, stop an already-running `npm run dev` with Ctrl+C and launch it again so the backend loads the updated allowlist. A successful sign-in followed by “Admin access denied for this user” can occur when the backend still has the earlier configuration. The current seed has 3 health issues, 14 symptoms and 2 products; categories contains 4 records. New condition folders without supplied category assignments are placed in Uncategorized for admin review. Remedies, foods and red flags remain zero because those structured datasets were not supplied.
 
 ## Current chat flow

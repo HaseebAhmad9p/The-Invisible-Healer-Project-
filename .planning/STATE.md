@@ -3,14 +3,23 @@
 - Date: 2027-01-01
 - Milestone: guided-condition-and-symptom-intake
 - Current phase: 15
-- Current plan: 15-02 complete; Opsyra-inspired landing page implemented and build/lint/render verified; browser visual review remains pending
+- Current plan: 15-03 complete; full-width landing and direct guest chat verified; restart dev backend to load guest endpoint
+
+## Full-screen page and direct chat entry
+
+- User requested a full-screen landing and Get Started opening the main chat without manual login.
+- Removed outer margins/max-width/rails; hero fills at least the available initial viewport.
+- Added automatic guest sessions in development SQLite mode with distinct browser identities and existing session/CSRF cookies. Existing account sessions are reused; admin and chat ownership checks remain intact.
+- Local settings confirm guest entry enabled. Restart `npm run dev` once to load the backend endpoint.
+- All 23 backend tests and chatbot build passed; three guest tests passed again after final origin handling. Changed frontend lint has zero errors and two existing Fast Refresh warnings. Browser visual verification is still unavailable.
+- See `phases/15-guided-intake/15-03-SUMMARY.md` for session lifetime and local-only limits.
 
 ## Completed landing page design
 
 - User requested matching the Opsyra-copy Framer reference on the public starting page, with Invisible Healer copy and a Get Started CTA.
 - Reference: https://framer.com/projects/Opsyra-copy--36Ai3N3q3y1184paNCEU-fvvP1?node=augiA20Il
 - User supplied https://www.framer.com/marketplace/templates/opsyra/; inspected its four marketplace screenshots and implemented the design language in `Landing.tsx` and scoped `Landing.css`.
-- Dark framed layout, gradient CTAs, local SVG horizon, numbered sections, example interview, workflow panels, FAQ, responsive menu and Invisible Healer copy are complete. Get Started uses the existing protected `/chat` login return flow.
+- Gradient CTAs, local SVG horizon, numbered sections, example interview, workflow panels, FAQ, responsive menu and Invisible Healer copy are complete. The later 15-03 update expands the layout to full width and adds direct guest chat entry.
 - Production build, targeted lint and component render assertions passed. Browser host unavailable; visual/click checks remain unverified. Full type-check finds existing PrescriptionPreview union errors in unchanged chat/prescription files.
 - See `phases/15-guided-intake/15-02-SUMMARY.md` and `docs/landing-page-copy.md`.
 
