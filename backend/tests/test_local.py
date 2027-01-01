@@ -111,6 +111,63 @@ class ImportTests(unittest.TestCase):
 
 
 class ApiTests(unittest.TestCase):
+    def test_guest_entry_has_separate_owned_sessions_and_csrf(self):
+        from fastapi.testclient import TestClient
+        from app.main import app
+        from app.core.rate_limit import limiter
+        limiter.reset()
+        first, second = TestClient(app), TestClient(app)
+        origin = {"Origin": "http://localhost:8081"}
+        a = first.post("/api/v1/auth/guest", headers=origin)
+        b = second.post("/api/v1/auth/guest", headers=origin)
+        self.assertEqual(a.status_code, 200, a.text)
+        self.assertEqual(b.status_code, 200, b.text)
+        self.assertNotEqual(a.json()["user"]["id"], b.json()["user"]["id"])
+        self.assertTrue(a.json()["user"]["is_guest"])
+        self.assertIsNone(a.json()["user"]["email"])
+        self.assertTrue(any("HttpOnly" in v for v in a.headers.get_list("set-cookie") if v.startswith("tih_session=")))
+        headers = {**origin, "X-CSRF-Token": first.cookies.get("tih_csrf")}
+        repeat = first.post("/api/v1/auth/guest", headers=headers)
+        self.assertEqual(repeat.json()["user"]["id"], a.json()["user"]["id"])
+        denied = first.post("/api/v1/chat/message", json={"session_id":"guest-owned", "message":"hello"})
+        self.assertEqual(denied.status_code, 403)
+        message = first.post("/api/v1/chat/message", json={"session_id":"guest-owned", "message":"hello"}, headers=headers)
+        self.assertEqual(message.status_code, 200, message.text)
+        self.assertEqual(first.get("/api/v1/chat/history/guest-owned").status_code, 200)
+        self.assertIn(second.get("/api/v1/chat/history/guest-owned").status_code, (403, 404))
+        self.assertEqual(first.get("/admin/dashboard-data").status_code, 403)
+        self.assertEqual(first.post("/api/v1/auth/logout", headers=headers).status_code, 204)
+        self.assertEqual(first.get("/api/v1/auth/me").status_code, 401)
+
+    def test_guest_entry_rejects_nonlocal_modes_and_cross_site_origins(self):
+        from fastapi.testclient import TestClient
+        from app.main import app
+        from app.core.config import get_settings
+        from app.core.rate_limit import limiter
+        limiter.reset()
+        client = TestClient(app)
+        settings = get_settings()
+        for field, value in (("APP_ENV", "production"), ("DATABASE_BACKEND", "supabase"), ("AUTH_LOCAL_GUEST_ENABLED", False)):
+            with patch.object(settings, field, value):
+                self.assertEqual(client.post("/api/v1/auth/guest").status_code, 404)
+        for origin in ("https://untrusted.example", "null", "http://localhost.untrusted.example:8081", "http://["):
+            self.assertEqual(client.post("/api/v1/auth/guest", headers={"Origin":origin}).status_code, 403)
+        self.assertEqual(client.post("/api/v1/auth/guest", headers={"Sec-Fetch-Site":"cross-site"}).status_code, 403)
+
+    def test_guest_entry_preserves_an_existing_password_account(self):
+        from fastapi.testclient import TestClient
+        from app.main import app
+        from app.core.rate_limit import limiter
+        limiter.reset()
+        client = TestClient(app)
+        account = client.post("/api/v1/auth/register", json={"email":"guest-preserve@example.test", "password":"long-test-password", "name":"Existing Account"})
+        self.assertEqual(account.status_code, 201, account.text)
+        headers = {"X-CSRF-Token":client.cookies.get("tih_csrf")}
+        response = client.post("/api/v1/auth/guest", headers=headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["user"]["id"], account.json()["user"]["id"])
+        self.assertFalse(response.json()["user"]["is_guest"])
+
     @classmethod
     def setUpClass(cls):
         from fastapi.testclient import TestClient
