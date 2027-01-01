@@ -1,9 +1,20 @@
 # State
 
-- Date: 2026-05-01
-- Milestone: rag-basic-qa-intent-gated-guided-care
-- Current phase: 13
-- Current plan: 13-04 implementation complete; migration application/live embedding sync pending external DB access
+- Date: 2027-01-01
+- Milestone: local-data-runtime
+- Current phase: 14
+- Current plan: 14-01 complete; local OpenAI key/admin provisioning and unrestricted Terminal launch pending
+
+## Latest local runtime change
+
+- User requested local operation without Supabase, using supplied Data/ documents and OpenAI only.
+- Implemented SQLite persistence and local uploads behind existing backend services; admin dashboard no longer queries Supabase.
+- Imported all 66 Word files: 3 categories, 14 symptoms, 1 health issue, 14 relationships, 2 products; 440 retrieval chunks.
+- Credentials and generated database remain gitignored; original Data/ files were not modified or committed.
+- Ten tests and both frontend builds passed. Live OpenAI calls not tested (key absent).
+- Sandbox blocks loopback listening; `npm run dev` must be launched from Terminal.
+- Setup, explicit embedding generation, admin provisioning and limitations documented in LOCAL_SETUP.md.
+- Full summary: phases/14-local-data/14-01-SUMMARY.md. Earlier phase 13 Supabase migration context below is retained for optional future Supabase mode.
 
 ## Latest execution context
 

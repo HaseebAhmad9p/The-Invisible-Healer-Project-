@@ -1,5 +1,12 @@
 # Roadmap
 
+## Milestone: Local Data Runtime
+
+### Phase 14 - Supplied documents and local operation
+
+- [x] 14-01: SQLite persistence, local image storage, Word document/entity import, RAG chunking, backend admin dashboard, setup and verification.
+- Remaining runtime configuration: local OpenAI API key, optional semantic embeddings, administrator provisioning and Terminal launch (sandbox rejects local port binding).
+
 ## Cross-cutting execution policy
 
 - Every new phase/plan must pass the security gate in `.planning/SECURITY.md`.
