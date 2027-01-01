@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AdminLayout } from "@/layouts/AdminLayout";
+import { Button } from "@/shared/components/ui/button";
 import { StatCard } from "@/shared/components/StatCard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import {
@@ -50,10 +51,6 @@ type DashboardData = Record<string, {
   recent: Array<{ id: string; name: string; updated_at: string; created_at: string }>;
 }>;
 
-async function getTableCount(tableName: string, data: Promise<DashboardData>): Promise<number> {
-  return (await data)[tableName]?.count ?? 0;
-}
-
 function formatRelativeTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Unknown";
@@ -101,108 +98,55 @@ export default function Dashboard() {
   const [recentChanges, setRecentChanges] = useState<RecentChange[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    const dashboardData = adminClient.get<DashboardData>("/admin/dashboard-data");
-    const fetchStats = async () => {
-      try {
-
-        const TABLES = {
-          healthIssues: "health_issues",
-          symptoms: "symptoms",
-          products: "products",
-          remedies: "remedies",
-          foods: "foods",
-          redFlags: "red_flags",
-          categories: "categories",
-          foodCategories: "food_categories",
-        } as const;
-
-        const [
-          healthIssues,
-          symptoms,
-          products,
-          remedies,
-          foods,
-          redFlags,
-          categories,
-          foodCategories,
-        ] = await Promise.all([
-          getTableCount(TABLES.healthIssues, dashboardData),
-          getTableCount(TABLES.symptoms, dashboardData),
-          getTableCount(TABLES.products, dashboardData),
-          getTableCount(TABLES.remedies, dashboardData),
-          getTableCount(TABLES.foods, dashboardData),
-          getTableCount(TABLES.redFlags, dashboardData),
-          getTableCount(TABLES.categories, dashboardData),
-          getTableCount(TABLES.foodCategories, dashboardData),
-        ]);
-
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    adminClient.get<DashboardData>("/admin/dashboard-data")
+      .then((data) => {
+        if (cancelled) return;
         setStats({
-          healthIssues,
-          symptoms,
-          products,
-          remedies,
-          foods,
-          redFlags,
-          categories,
-          foodCategories,
+          healthIssues: data.health_issues.count,
+          symptoms: data.symptoms.count,
+          products: data.products.count,
+          remedies: data.remedies.count,
+          foods: data.foods.count,
+          redFlags: data.red_flags.count,
+          categories: data.categories.count,
+          foodCategories: data.food_categories.count,
         });
-      } catch (error) {
-        console.error("Failed to fetch dashboard stats:", error);
-        setStats({
-          healthIssues: 0,
-          symptoms: 0,
-          products: 0,
-          remedies: 0,
-          foods: 0,
-          redFlags: 0,
-          categories: 0,
-          foodCategories: 0,
-        });
-      }
-    };
-
-    const fetchRecentChanges = async () => {
-      try {
-        const recentData = await Promise.all(
-          RECENT_TABLES.map(async ({ table, label }) => {
-            const data = (await dashboardData)[table]?.recent ?? [];
-
-            return (data ?? []).map((row) => {
-              const updatedAt = row.updated_at ?? row.created_at ?? new Date().toISOString();
-              const createdAt = row.created_at ?? updatedAt;
-              const action =
-                new Date(updatedAt).getTime() - new Date(createdAt).getTime() < 5 * 60 * 1000
-                  ? "Created"
-                  : "Updated";
-
-              return {
-                id: row.id ?? `${table}-${updatedAt}`,
-                action,
-                entity: label,
-                name: row.name ?? row.id ?? "Untitled",
-                updatedAt,
-              } as RecentChange;
-            });
+        const recent = RECENT_TABLES.flatMap(({ table, label }) =>
+          data[table].recent.map((row): RecentChange => {
+            const updatedAt = row.updated_at ?? row.created_at;
+            return {
+              id: row.id,
+              action: new Date(updatedAt).getTime() - new Date(row.created_at).getTime() < 5 * 60 * 1000
+                ? "Created" : "Updated",
+              entity: label,
+              name: row.name ?? row.id,
+              updatedAt,
+            };
           }),
         );
-
-        const merged = recentData.flat();
-        merged.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-        setRecentChanges(merged.slice(0, 8));
-      } catch (error) {
-        console.error("Failed to fetch recent changes:", error);
+        recent.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+        setRecentChanges(recent.slice(0, 8));
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setStats(null);
         setRecentChanges([]);
-      }
-    };
-
-    const loadDashboard = async () => {
-      await Promise.all([fetchStats(), fetchRecentChanges()]);
-      setLoading(false);
-    };
-
-    loadDashboard();
-  }, []);
+        const message = error && typeof error === "object" && "message" in error
+          ? String(error.message) : "Could not load dashboard data. Please try again.";
+        setLoadError(message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [attempt]);
 
   if (loading) {
     return (
@@ -210,6 +154,22 @@ export default function Dashboard() {
         <div className="flex items-center justify-center min-h-[60vh]">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
         </div>
+      </AdminLayout>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <AdminLayout>
+        <Card role="alert" className="max-w-xl">
+          <CardHeader>
+            <CardTitle>Dashboard unavailable</CardTitle>
+            <CardDescription>{loadError}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => setAttempt((value) => value + 1)}>Retry</Button>
+          </CardContent>
+        </Card>
       </AdminLayout>
     );
   }
